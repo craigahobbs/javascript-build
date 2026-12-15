@@ -31,10 +31,18 @@ endif
 # Development dependencies
 C8_VERSION ?= ~12.0
 JSDOC_VERSION ?= ~4.0
-JSDOM_VERSION ?= ~31.3
+JSDOM_VERSION ?= ~31.0
 
 # simple-esm-lint (empty to not install)
 SIMPLE_ESM_LINT_VERSION ?= ~1.0
+
+# The minimum age, in days, of an installed package version (empty to install the latest), and the packages that are
+# exempt from it - javascript-build's own simple-esm-lint always is. npm 11.17 or later applies it; an older npm
+# installs the latest.
+RELEASE_AGE ?= 7
+RELEASE_AGE_EXCLUDE ?=
+NPM_RELEASE_AGE = $(if $(RELEASE_AGE), $(strip --min-release-age=$(RELEASE_AGE) $(addprefix --min-release-age-exclude=,$(if $(SIMPLE_ESM_LINT_VERSION),simple-esm-lint) $(RELEASE_AGE_EXCLUDE))))
+PIP_RELEASE_AGE = $(if $(RELEASE_AGE),env PIP_UPLOADED_PRIOR_TO=P$(RELEASE_AGE)D PIP_ONLY_FINAL=:all: )
 
 # node --test
 NODE_TEST_ARGS ?= --test-reporter spec "$$($(strip $(NODE_SHELL) node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")'))"
@@ -59,7 +67,7 @@ ifneq '$(USE_DOCKER)' ''
 else ifneq '$(USE_PODMAN)' ''
 	if [ "$$(podman images -q $(NODE_IMAGE))" = "" ]; then podman pull -q $(NODE_IMAGE); fi
 endif
-	$(NODE_SHELL) npm install --no-audit --no-fund --save-dev c8@'$(C8_VERSION)'$(if $(SIMPLE_ESM_LINT_VERSION), simple-esm-lint@'$(SIMPLE_ESM_LINT_VERSION)') jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
+	$(NODE_SHELL) npm install --no-audit --no-fund$(NPM_RELEASE_AGE) --save-dev c8@'$(C8_VERSION)'$(if $(SIMPLE_ESM_LINT_VERSION), simple-esm-lint@'$(SIMPLE_ESM_LINT_VERSION)') jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
 	mkdir -p $(dir $@)
 	touch $@
 
@@ -145,5 +153,5 @@ else ifneq '$(USE_PODMAN)' ''
 	if [ "$$(podman images -q $(PYTHON_IMAGE))" = "" ]; then podman pull -q $(PYTHON_IMAGE); fi
 endif
 	$(PYTHON_SHELL) python3 -m venv build/venv-changelog
-	$(PYTHON_SHELL) build/venv-changelog/bin/pip install -U pip simple-git-changelog
+	$(PYTHON_SHELL) $(PIP_RELEASE_AGE)build/venv-changelog/bin/pip install -U pip simple-git-changelog
 	touch $@

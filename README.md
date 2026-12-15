@@ -17,7 +17,8 @@ package development.
 javascript-build packages are
 [Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/) by default:
 `make commit` fails below 100% coverage and on any lint warning, the test runner is Node's own, and
-the build's few development dependencies are kept at their latest versions. See
+the build's few development dependencies are kept at their latest versions, and no package is
+installed until it has been released for seven days. See
 [Responsible Maintenance](#responsible-maintenance).
 
 
@@ -118,7 +119,8 @@ enforce:
 - **Minimize total dependencies** - tests run with Node's built-in test runner. The build installs
   only c8, simple-esm-lint (which has zero dependencies of its own), and jsdoc as development
   dependencies, each pinned to its latest release series. Nothing is added to your package's runtime
-  dependencies.
+  dependencies. No package version is installed - the build's or yours, at any depth - until it has
+  been released for seven days (see `RELEASE_AGE` in [Make Variables](#make-variables)).
 - **Pedantic static analysis** - [make lint](#lint) runs simple-esm-lint on all source, tests
   included, and fails on any warning.
 - **Delete unused code** - the coverage and lint gates find it; deleting it is up to you.
@@ -285,6 +287,15 @@ The following variables are supported:
 - `JSDOM_VERSION` - The [jsdom](https://www.npmjs.com/package/jsdom) package version.
 
 - `USE_JSDOM` - If set, [jsdom](https://www.npmjs.com/package/jsdom) is added as a development dependency.
+
+- `RELEASE_AGE` - The minimum age, in days, of an installed package version (npm's "min-release-age").
+  Default is "7". A version range installs its newest version that is old enough, and the install
+  fails if there is none. If empty, the latest versions are installed. npm 11.17 or later applies
+  it - an older npm installs the latest versions.
+
+- `RELEASE_AGE_EXCLUDE` - The packages that are exempt from `RELEASE_AGE` (npm's
+  "min-release-age-exclude") - for example, the packages you maintain yourself. An exempt package's
+  own dependencies are not exempt. simple-esm-lint, javascript-build's own, is always exempt.
 
 
 ### Pre-Include Make Variables

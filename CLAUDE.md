@@ -77,6 +77,7 @@ Fixtures set `NODE_IMAGE := node:X`, and fixtures that run npm install also set 
 - `GHPAGES_SRC` is read at include time (`ifneq`); empty disables the `gh-pages` target. `NODE_SHELL` / `PYTHON_SHELL` are `:=`, so `NODE_IMAGE` / `PYTHON_IMAGE` reach `docker run` only if set before the `include`. Fixtures always set variables before `include`, so snapshots won't catch expansion-timing changes.
 - `USE_JSDOM` appends jsdom to the npm install line.
 - Pinned versions (`C8_VERSION`, `SIMPLE_ESM_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
+- `RELEASE_AGE` (default 7) is the minimum age, in days, of an installed version: `NPM_RELEASE_AGE` adds npm's `--min-release-age` to the install - exempting simple-esm-lint and `RELEASE_AGE_EXCLUDE` - and `PIP_RELEASE_AGE` is the changelog venv's pip environment. So bump a pin only to a release series that is seven days old (`npm view <package> time`); the install fails otherwise. The `commit-release-age` and `commit-release-age-none` fixtures cover a set and an empty age.
 - `NODE_TEST_ARGS` embeds a `node -e` that selects `test/` vs `test/**/*.js` by Node version. Changing that string updates snapshots.
 - Recipe bodies: `$(NODE_SHELL)` is empty on the host and a container prefix otherwise. Keep commands written as `$(NODE_SHELL) node …` / `$(NODE_SHELL) npx …`.
 

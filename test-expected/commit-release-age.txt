@@ -1,0 +1,12 @@
+python3 -m venv build/venv-changelog
+env PIP_UPLOADED_PRIOR_TO=P99D PIP_ONLY_FINAL=:all: build/venv-changelog/bin/pip install -U pip simple-git-changelog
+touch build/venv-changelog.build
+build/venv-changelog/bin/simple-git-changelog
+npm install --no-audit --no-fund --min-release-age=99 --min-release-age-exclude=simple-esm-lint --min-release-age-exclude=bogus-one --min-release-age-exclude=bogus-two --save-dev c8@'~X.Y' simple-esm-lint@'~X.Y' jsdoc@'~X.Y' jsdom@'~X.Y'
+mkdir -p build/
+touch build/npm.build
+node --test --test-reporter spec "$(node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")')"
+npx simple-esm-lint lib/ test/
+npx jsdoc --pedantic -d build/doc/ -c jsdoc.json -r README.md lib/
+npx c8 -o build/coverage --temp-dir build/tmp -r html -r text --100 --all --allowExternal --src lib/ --src test/ \
+  node --test --test-reporter spec "$(node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")')"
