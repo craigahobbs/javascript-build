@@ -11,6 +11,7 @@ javascript-build is a GNU Make build system. The makefiles and shared configs *a
 | `Makefile.base` | Build system consumers `include`. Targets: `help`, `test`, `lint`, `doc`, `cover`, `commit`, `publish`, `changelog`, `gh-pages`, `clean`, `superclean` |
 | `jsdoc.json` | Shared JSDoc config (no snapshot tests; consumers re-download it) |
 | `SKILL.md` | Agent playbook for **downstream** packages |
+| `creator/` | The javascript-build Creator - a BareScript MarkdownUp application that creates a new javascript-build project archive from a form. Served from GitHub Pages at `creator/` |
 | `README.md` | Human reference for targets and variables |
 
 Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stubs also request `eslint.config.js`, which was removed - `make lint` uses simple-esm-lint, which needs no config), or copy them from `../javascript-build` when that tree exists. Downstream agents load `SKILL.md` from `../javascript-build/SKILL.md` if that file exists, otherwise from `https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md`. This repo's `make gh-pages` is a no-op; GitHub Pages serves these files from the repo root. Do not assume a make target publishes Pages.
@@ -21,13 +22,33 @@ Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stub
 
 | Target | Purpose |
 | --- | --- |
-| `make test` | Run every snapshot fixture |
+| `make test` | Run every snapshot fixture and the Creator tests |
 | `make test-<name>` | One fixture (`tests/<name>/`, e.g. `make test-commit`) |
+| `make test-creator` | The Creator's unit tests (100% coverage) and static analysis; `TEST='name'` runs one test. Part of `make test` |
 | `make commit` | `test` only |
 | `make clean` | `build/` and `test-actual/` |
 | `make changelog` | Rewrite `CHANGELOG.md` via a local simple-git-changelog venv |
 
 Do not run `make changelog` unless asked. There is no `cover` / `lint` / `publish` in *this* Makefile.
+
+## Creator
+
+`creator/` is the javascript-build Creator, modeled on the BareScript Creator (`../bare-script/static/creator/`). Invoke the `bare-script` skill before changing its `.bare` files.
+
+| File | Role |
+| --- | --- |
+| `creator.bare` | The application - landing page, project type form, archive creation, history. It takes an application model, so it names no project type |
+| `creatorUtil.bare` | Shared file generators - form fields and validation, LICENSE, the Makefile's coding agent rule, `SPEC.md` |
+| `creatorJavaScript.bare` | The application model and its project types - every generated file that is specific to javascript-build |
+| `index.html`, `creator.md` | The MarkdownUp page |
+| `test/` | Unit tests - `test/runTests.bare` enforces 100% coverage |
+
+- `creator.bare`, `creatorUtil.bare`, and their tests are the same files as `../python-build/creator/`, differing only in the license header. Make a change to either in both repos.
+- The Creator fetches `../SKILL.md` and bundles it in the project archive, so the generated project's agent has the skill before anything is downloaded.
+- A generated project's README says only that it is developed using javascript-build - not how it was created.
+- The generated Makefile is the README's stub plus a rule that runs a coding agent on `SPEC.md` when the package's first module does not exist. If the stub in the README changes, change `creatorJavaScript.bare` too.
+- `make test-creator` builds `build/venv-creator/` with the `bare-script` package (the `bare` CLI) - the Creator's only development dependency.
+- To try a generated project, serve the repo root (`python3 -m http.server`), open `creator/`, create a project, and run its `make commit` with `JAVASCRIPT_BUILD_DIR` set to this checkout.
 
 ## Tests
 
@@ -68,12 +89,13 @@ GNU Make (`makefile-gmake`). Keep the MIT license header.
 | User-facing target, variable, or stub Makefile | `README.md` and the matching snapshot(s) |
 | Downstream agent workflow (`make test`, `TEST=`, coverage gate, `USE_JSDOM`, …) | `SKILL.md` |
 | Snapshot command text | `test-expected/<name>.txt` (same commit) |
+| Responsible Maintenance rules, the optimization and simplification loops, or the pre-publish work | `SKILL.md`, and the same change in `../python-build/SKILL.md` - the two skills share that text, differing only in language specifics. The README's "Responsible Maintenance" section states what the build enforces |
 
 Do not copy the README variable catalog into `SKILL.md` or this file.
 
 ## Do not
 
 - Apply [SKILL.md](SKILL.md) here (`make cover`, jest bans, `lib/` / `test/` layout). That skill is for consumers.
-- Add a JavaScript package, jest, or a second test runner.
+- Add a JavaScript package, jest, or a second test runner for the makefiles (the Creator's BareScript tests are its own).
 - Rewrite consumer WGET stubs in the README unless the download contract changes.
 - Hand-edit `CHANGELOG.md`; use `make changelog` when asked.

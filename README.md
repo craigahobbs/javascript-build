@@ -1,5 +1,7 @@
 # javascript-build
 
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+
 **javascript-build** is a lightweight GNU Make-based build system for best-practice JavaScript
 package development.
 
@@ -12,16 +14,38 @@ package development.
 - Publish the package to [npm](https://www.npmjs.com/)
 - Publish application or documentation to [GitHub Pages](https://pages.github.com/)
 
+javascript-build packages are
+[Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/) by default:
+`make commit` fails below 100% coverage and on any lint warning, the test runner is Node's own, and
+the build's few development dependencies are kept at their latest versions. See
+[Responsible Maintenance](#responsible-maintenance).
+
 
 ## Contents
 
+- [The javascript-build Creator](#the-javascript-build-creator)
 - [Project Setup](#project-setup)
+- [Responsible Maintenance](#responsible-maintenance)
 - [Coding Agents](#coding-agents)
 - [Make Targets](#make-targets)
 - [Make Options](#make-options)
 - [Make Variables](#make-variables)
 - [Extending javascript-build](#extending-javascript-build)
 - [Make Tips and Tricks](#make-tips-and-tricks)
+
+
+## The javascript-build Creator
+
+[The javascript-build Creator](https://craigahobbs.github.io/javascript-build/creator/) creates a
+new javascript-build JavaScript package project from your specification. Fill in its form - the
+author, the package name, a description, and a specification of what the package does - and download
+the project archive: the Makefile, `package.json`, README, license, and `SPEC.md`. The project's
+first `make commit` has [Claude Code](https://claude.com/product/claude-code#featureTerminal) write
+the package and its unit tests from the specification, and then runs the tests, lint, documentation,
+and coverage.
+
+The project is [Responsibly Maintained](#responsible-maintenance) from its first commit, and it
+bundles the javascript-build [skill](#coding-agents) for the coding agents that work on it.
 
 
 ## Project Setup
@@ -82,6 +106,33 @@ Older makefiles also download "eslint.config.js". javascript-build no longer pro
 it from the makefile, the "clean" rule, and ".gitignore".
 
 
+## Responsible Maintenance
+
+[Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/) is four project
+aspirations - 100% unit test coverage, minimize total dependencies, pedantic static analysis, and
+delete unused code. A javascript-build package starts at the limit of each one the build can
+enforce:
+
+- **100% unit test coverage** - [make cover](#cover) fails below 100% statement, branch, function,
+  and line coverage of "lib" and "test".
+- **Minimize total dependencies** - tests run with Node's built-in test runner. The build installs
+  only c8, simple-esm-lint (which has zero dependencies of its own), and jsdoc as development
+  dependencies, each pinned to its latest release series. Nothing is added to your package's runtime
+  dependencies.
+- **Pedantic static analysis** - [make lint](#lint) runs simple-esm-lint on all source, tests
+  included, and fails on any warning.
+- **Delete unused code** - the coverage and lint gates find it; deleting it is up to you.
+
+Keep it that way: don't lower the coverage threshold, don't disable lint rules wholesale, and keep
+your package's runtime dependencies at or near zero.
+
+If your package is Responsibly Maintained, add the badge to its README:
+
+~~~ markdown
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+~~~
+
+
 ## Coding Agents
 
 [CLAUDE.md](CLAUDE.md) is for coding agents working **in this repository**.
@@ -89,6 +140,12 @@ it from the makefile, the "clean" rule, and ".gitignore".
 [SKILL.md](SKILL.md) is for agents working in **downstream** javascript-build packages. Load it from
 `../javascript-build/SKILL.md` if that file exists, otherwise from the raw source
 [https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
+
+The skill covers the build workflow and three procedures an agent can be asked for by name: the
+**profile-guided optimization loop**, the **simplification loop**, and the **pre-publish work**. It
+pairs with the
+[Responsible Maintenance skill](https://craigahobbs.github.io/responsible-maintenance/SKILL.md),
+which states the aspirations the build enforces.
 
 Consumer `CLAUDE.md` files should point at those locations and keep only package-specific
 contracts locally.

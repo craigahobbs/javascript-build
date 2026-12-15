@@ -1,0 +1,422 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+include <args.bare>
+include <forms.bare>
+include <gzip.bare>
+include <markdown.bare>
+include <schema.bare>
+include <schemaParser.bare>
+include <tar.bare>
+include 'creatorUtil.bare'
+
+
+#
+# The creator application - the landing page, a project type's form page, and its created project page. Every
+# function takes the creator application model, "app":
+#
+#   - "id" - the browser storage key prefix
+#   - "title" - the creator's title
+#   - "intro" - the landing page's introduction Markdown lines
+#   - "howItWorks" - the landing page's "How It Works" Markdown lines
+#   - "skill" - the name of the skill bundled with every project
+#   - "types" - the project types, each with "name", "title", "description", the form "fields" (each with "name",
+#     "label", and optionally "hint" and "multiline"), "validate" (form values to error messages), and "project"
+#     (form values, the skill's text, and the creation datetime to a project model - see "creatorProject")
+#
+
+
+# The application arguments - "type" is the project type page (the landing page when absent), "create" is the
+# project type's created project page (the project is created from the form values kept for the browser session,
+# so the page survives a refresh), and "output" is a file path the project archive is written to instead of
+# creating a download link (for creating a project from the command line with "bare -m")
+creatorArguments = [ \
+    {'name': 'type'}, \
+    {'name': 'create', 'type': 'bool', 'explicit': true}, \
+    {'name': 'output', 'explicit': true} \
+]
+
+
+# The project generation history's maximum length
+creatorHistoryMax = 50
+
+
+# The browser storage types - the generation history (local storage) and a project type's form values (session storage)
+creatorStorageTypes = schemaParse( \
+    '# A project generation history entry', \
+    'struct CreatorHistoryEntry', \
+    '', \
+    '    # The project type name - a string rather than an enum of the project types so that an entry of a project', \
+    '    # type that no longer exists is kept (the landing page shows it as unknown, with a remove control)', \
+    '    string type', \
+    '', \
+    '    # The project title', \
+    '    string title', \
+    '', \
+    '    # The generation datetime, ISO-formatted', \
+    '    string date', \
+    '', \
+    '    # The project type\'s form values', \
+    '    CreatorValues values', \
+    '', \
+    '', \
+    '# The project generation history, newest first', \
+    'typedef CreatorHistoryEntry[] CreatorHistory', \
+    '', \
+    '', \
+    '# A project type\'s form values, by field name', \
+    'typedef string{} CreatorValues' \
+)
+
+
+# The creator application main entry point
+async function creatorMain(app):
+    args = argsParse(creatorArguments)
+    typeName = objectGet(args, 'type')
+    type = creatorTypeFind(app, typeName)
+    if type == null:
+        creatorRenderLanding(app, if(typeName != null, 'Unknown project type "' + typeName + '"'), false)
+    elif objectGet(args, 'output') != null:
+        creatorCreate(app, type, creatorValuesLoad(app, type), objectGet(args, 'output'))
+    elif objectGet(args, 'create'):
+        creatorCreate(app, type, creatorValuesLoad(app, type), null)
+    else:
+        creatorRenderForm(app, type, creatorValuesLoad(app, type), [])
+    endif
+endfunction
+
+
+# Find a project type by name
+function creatorTypeFind(app, typeName):
+    for type in objectGet(app, 'types'):
+        if objectGet(type, 'name') == typeName:
+            return type
+        endif
+    endfor
+    return null
+endfunction
+
+
+#
+# The landing page
+#
+
+
+# Render the landing page - the introduction, the project types, how it works, and the generation history.
+# If "confirmClear" is true, the history's clear control asks for confirmation.
+function creatorRenderLanding(app, error, confirmClear):
+    title = objectGet(app, 'title')
+    documentSetTitle(title)
+    markdownPrint('# ' + title, '', objectGet(app, 'intro'))
+    if error != null:
+        markdownPrint('', '**Error:** ' + markdownEscape(error))
+    endif
+    markdownPrint('', '## Project Types', '', '| Project Type | Description |', '| --- | --- |')
+    for type in objectGet(app, 'types'):
+        # Non-breaking spaces and word joiners after hyphens keep each project type link on one line
+        typeTitle = stringReplace(stringReplace(objectGet(type, 'title'), ' ', ' '), '-', '-⁠')
+        markdownPrint('| ' + argsLink(creatorArguments, typeTitle, {'type': objectGet(type, 'name')}) + \
+            ' | ' + objectGet(type, 'description') + ' |')
+    endfor
+    markdownPrint('', '## How It Works', '', objectGet(app, 'howItWorks'), '', '## History')
+    history = creatorHistoryLoad(app)
+    if !history:
+        markdownPrint('', 'No projects have been created yet.')
+        return
+    endif
+    for entry, ixEntry in history:
+        # An entry of an unknown project type can only be removed
+        type = creatorTypeFind(app, objectGet(entry, 'type'))
+        elements = [ \
+            {'text': stringReplace(stringSlice(objectGet(entry, 'date'), 0, 16), 'T', ' ') + ' - ' + \
+                if(type != null, objectGet(type, 'title'), 'Unknown project type "' + objectGet(entry, 'type') + '"') + ' - '}, \
+            {'html': 'b', 'elem': {'text': objectGet(entry, 'title')}}, \
+            {'text': ' '} \
+        ]
+        if type != null:
+            arrayPush(elements, formsLinkButtonElements('Load', systemPartial(creatorOnHistoryLoad, app, ixEntry)), {'text': ' | '})
+        endif
+        arrayPush(elements, formsLinkButtonElements('Remove', systemPartial(creatorOnHistoryRemove, app, ixEntry)))
+        elementModelRender({'html': 'p', 'elem': elements})
+    endfor
+    if confirmClear:
+        elementModelRender({'html': 'p', 'elem': [ \
+            {'text': 'Clear the history? '}, \
+            formsLinkButtonElements('Yes, Clear History', systemPartial(creatorOnHistoryClearConfirm, app)), \
+            {'text': ' | '}, \
+            formsLinkButtonElements('Cancel', systemPartial(creatorRenderLanding, app, null, false)) \
+        ]})
+    else:
+        elementModelRender({'html': 'p', 'elem': \
+            formsLinkButtonElements('Clear History', systemPartial(creatorRenderLanding, app, null, true))})
+    endif
+endfunction
+
+
+# The history "Load" button click handler - restore the project's form values and open its project type page
+function creatorOnHistoryLoad(app, ixEntry):
+    entry = arrayGet(creatorHistoryLoad(app), ixEntry)
+    type = creatorTypeFind(app, objectGet(entry, 'type'))
+    creatorValuesSave(app, type, objectGet(entry, 'values'))
+    windowSetLocation(argsURL(creatorArguments, {'type': objectGet(type, 'name')}))
+endfunction
+
+
+# The history "Remove" button click handler
+function creatorOnHistoryRemove(app, ixEntry):
+    history = creatorHistoryLoad(app)
+    arrayDelete(history, ixEntry)
+    creatorHistorySave(app, history)
+    creatorRenderLanding(app, null, false)
+endfunction
+
+
+# The "Yes, Clear History" button click handler
+function creatorOnHistoryClearConfirm(app):
+    localStorageRemove(creatorHistoryKey(app))
+    creatorRenderLanding(app, null, false)
+endfunction
+
+
+# Load the project generation history - newest first
+function creatorHistoryLoad(app):
+    historyJSON = localStorageGet(creatorHistoryKey(app))
+    history = if(historyJSON != null, schemaValidate(creatorStorageTypes, 'CreatorHistory', jsonParse(historyJSON)))
+    return if(history != null, history, [])
+endfunction
+
+
+function creatorHistorySave(app, history):
+    localStorageSet(creatorHistoryKey(app), jsonStringify(history))
+endfunction
+
+
+# The project generation history's local storage key
+function creatorHistoryKey(app):
+    return objectGet(app, 'id') + '.history'
+endfunction
+
+
+# Add a project to the generation history - a project created again with the same values replaces its entry
+function creatorHistoryAdd(app, type, title, values, datetime):
+    typeName = objectGet(type, 'name')
+    valuesJSON = jsonStringify(values)
+    history = [{'type': typeName, 'title': title, 'date': datetimeISOFormat(datetime), 'values': values}]
+    for entry in creatorHistoryLoad(app):
+        if objectGet(entry, 'type') != typeName || jsonStringify(objectGet(entry, 'values')) != valuesJSON:
+            arrayPush(history, entry)
+            if arrayLength(history) == creatorHistoryMax:
+                break
+            endif
+        endif
+    endfor
+    creatorHistorySave(app, history)
+endfunction
+
+
+#
+# The project type form page
+#
+
+
+# Render a project type's form with the current values and the error messages
+function creatorRenderForm(app, type, values, errors):
+    documentSetTitle(objectGet(type, 'title'))
+    markdownPrint( \
+        argsLink(creatorArguments, 'Back', {'type': null}), \
+        '', \
+        '# ' + objectGet(type, 'title'), \
+        '', \
+        objectGet(type, 'description') \
+    )
+    for error in errors:
+        markdownPrint('', '**Error:** ' + error)
+    endfor
+    elements = []
+    for field in objectGet(type, 'fields'):
+        arrayPush(elements, creatorFieldElements(app, type, field, objectGet(values, objectGet(field, 'name'), '')))
+    endfor
+    arrayPush(elements, {'html': 'p', 'elem': [ \
+        formsLinkButtonElements('Create', systemPartial(creatorOnCreate, app, type)), \
+        {'text': ' | '}, \
+        formsLinkButtonElements('Reset', systemPartial(creatorOnReset, app, type)) \
+    ]})
+    elementModelRender(elements)
+endfunction
+
+
+# The "Reset" button click handler - clear the form and its saved values, and return to the form page
+function creatorOnReset(app, type):
+    sessionStorageRemove(creatorValuesKey(app, type))
+    creatorRenderForm(app, type, {}, [])
+    windowSetLocation(argsURL(creatorArguments, {'type': objectGet(type, 'name')}))
+endfunction
+
+
+# Helper to create a form field's element model - a labeled text input or textarea that saves the form values on change
+function creatorFieldElements(app, type, field, value):
+    hint = objectGet(field, 'hint')
+    label = [{'html': 'b', 'elem': {'text': objectGet(field, 'label') + ':'}}]
+    if hint != null:
+        arrayPush(label, {'text': ' (' + hint + ')'})
+    endif
+    arrayPush(label, {'html': 'br'})
+    callback = {'change': systemPartial(creatorOnChange, app, type)}
+    if objectGet(field, 'multiline'):
+        input = { \
+            'html': 'textarea', \
+            'attr': {'id': creatorInputId(type, field), 'rows': '16', 'cols': '80'}, \
+            'elem': {'text': value}, \
+            'callback': callback \
+        }
+    else:
+        input = formsTextElements(creatorInputId(type, field), value, 50)
+        objectSet(input, 'callback', callback)
+    endif
+    arrayPush(label, input)
+    return {'html': 'p', 'elem': label}
+endfunction
+
+
+# Helper to compute a form field's input element ID
+function creatorInputId(type, field):
+    return 'creator-' + objectGet(type, 'name') + '-' + objectGet(field, 'name')
+endfunction
+
+
+# The form input change handler - save the form values for the browser session
+function creatorOnChange(app, type):
+    creatorValuesSave(app, type, creatorValuesRead(type))
+endfunction
+
+
+# The "Create" button click handler - save the form values and open the created project page. On the created
+# project page (a form with errors), create the project directly.
+async function creatorOnCreate(app, type):
+    values = creatorValuesRead(type)
+    creatorValuesSave(app, type, values)
+    if objectGet(argsParse(creatorArguments), 'create'):
+        creatorCreate(app, type, values, null)
+    else:
+        windowSetLocation(argsURL(creatorArguments, {'type': objectGet(type, 'name'), 'create': true}))
+    endif
+endfunction
+
+
+# Read a project type's trimmed form values from its inputs
+function creatorValuesRead(type):
+    values = {}
+    for field in objectGet(type, 'fields'):
+        value = documentInputValue(creatorInputId(type, field))
+        objectSet(values, objectGet(field, 'name'), if(value != null, stringTrim(value), ''))
+    endfor
+    return values
+endfunction
+
+
+# Load a project type's form values from the browser session
+function creatorValuesLoad(app, type):
+    valuesJSON = sessionStorageGet(creatorValuesKey(app, type))
+    values = if(valuesJSON != null, schemaValidate(creatorStorageTypes, 'CreatorValues', jsonParse(valuesJSON)))
+    return if(values != null, values, {})
+endfunction
+
+
+function creatorValuesSave(app, type, values):
+    sessionStorageSet(creatorValuesKey(app, type), jsonStringify(values))
+endfunction
+
+
+# A project type's form values session storage key
+function creatorValuesKey(app, type):
+    return objectGet(app, 'id') + '.' + objectGet(type, 'name')
+endfunction
+
+
+#
+# Project creation
+#
+
+
+# Create a project - the archive is written to the "output" file path, if any, or offered as a download
+async function creatorCreate(app, type, values, output):
+    # Validate the form values - every field is required, and then the project type validates
+    errors = []
+    for field in objectGet(type, 'fields'):
+        if !objectGet(values, objectGet(field, 'name')):
+            arrayPush(errors, objectGet(field, 'label') + ' is required')
+        endif
+    endfor
+    if !errors:
+        validateFn = objectGet(type, 'validate')
+        errors = validateFn(values)
+    endif
+    if errors:
+        creatorRenderForm(app, type, values, errors)
+        return
+    endif
+
+    # Fetch the skill - it is published in the creator's parent directory
+    skillText = systemFetch('../SKILL.md')
+    if skillText == null:
+        creatorRenderForm(app, type, values, ['Failed to fetch the ' + objectGet(app, 'skill') + ' skill'])
+        return
+    endif
+
+    # Create the project and its archive, and add the project to the history
+    projectFn = objectGet(type, 'project')
+    now = datetimeNow()
+    project = projectFn(values, skillText, now)
+    tarGzBytes = gzipCompress(tarCreate(objectGet(project, 'files')))
+    if output != null && systemFetch({'url': output, 'body': tarGzBytes}) == null:
+        creatorRenderForm(app, type, values, ['Failed to write "' + output + '"'])
+        return
+    endif
+    creatorHistoryAdd(app, type, objectGet(project, 'id'), values, now)
+    if output != null:
+        creatorRenderProject(app, type, project, null, output)
+    else:
+        creatorRenderProject(app, type, project, windowURLObject(tarGzBytes, 'application/gzip'), null)
+    endif
+endfunction
+
+
+# Render the created project - its download link (or the written file path), directory tree, and instructions
+function creatorRenderProject(app, type, project, url, output):
+    id = objectGet(project, 'id')
+    archive = if(output != null, output, id + '.tar.gz')
+    documentSetTitle(id)
+    markdownPrint(argsLink(creatorArguments, 'Back', {'type': objectGet(type, 'name')}), '', '# ' + markdownEscape(id))
+    if output != null:
+        markdownPrint('', 'Wrote `' + output + '`')
+    else:
+        elementModelRender({ \
+            'html': 'p', \
+            'elem': {'html': 'a', 'attr': {'href': url, 'download': archive}, 'elem': {'text': 'Download ' + archive}} \
+        })
+    endif
+
+    # The project directory tree
+    paths = []
+    for file in objectGet(project, 'files'):
+        arrayPush(paths, stringSlice(objectGet(file, 'name'), stringLength(id) + 1))
+    endfor
+    for generated in objectGet(project, 'generated'):
+        arrayPush(paths, generated + ' (generated by make)')
+    endfor
+    markdownPrint('', '```')
+    markdownPrint(creatorTreeLines(id, paths))
+    markdownPrint('```')
+
+    # The instructions
+    markdownPrint('', 'To generate the code:', '', '```')
+    markdownPrint(['tar xzf ' + archive, 'cd ' + id, 'make commit'])
+    markdownPrint('```')
+    markdownPrint( \
+        '', \
+        objectGet(project, 'note'), \
+        '', \
+        'Claude Code asks you to trust the project directory when it starts; exit the session when it finishes. ' + \
+        'See [' + objectGet(app, 'title') + '](' + argsURL(creatorArguments, {'type': null}) + ') for details.' \
+    )
+endfunction

@@ -1,0 +1,697 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+include <args.bare>
+include <forms.bare>
+include <unittest.bare>
+include <unittestMock.bare>
+include '../creator.bare'
+
+
+# A fixed "now" for project creation
+testCreatorNow = datetimeISOParse('2026-09-29T12:00:00Z')
+
+function testCreatorDatetimeNow():
+    return testCreatorNow
+endfunction
+
+
+# The test project type - "bad" is an invalid name
+function testCreatorValidate(values):
+    return if(objectGet(values, 'name') == 'bad', ['The name is bad'], [])
+endfunction
+
+function testCreatorProject(values, skillText, mtime):
+    files = [['README.md', objectGet(values, 'spec') + '\n'], ['skill/SKILL.md', skillText]]
+    return creatorProject(objectGet(values, 'name'), files, mtime, ['lib/widget.js'], 'runs the tests.')
+endfunction
+
+testCreatorType = { \
+    'name': 'widget', \
+    'title': 'Test-Widget Project', \
+    'description': 'A test project', \
+    'fields': [ \
+        {'name': 'name', 'label': 'Name'}, \
+        {'name': 'spec', 'label': 'Specification', 'hint': 'what it does', 'multiline': true} \
+    ], \
+    'validate': testCreatorValidate, \
+    'project': testCreatorProject \
+}
+
+
+# The test creator application
+testCreatorApp = { \
+    'id': 'testCreator', \
+    'title': 'The Test Creator', \
+    'intro': 'The Test Creator generates a test project.', \
+    'howItWorks': ['1. Create a project.', '2. Run `make commit`.'], \
+    'skill': 'test-build', \
+    'types': [testCreatorType] \
+}
+
+
+# The form values and mock data of a valid project
+testCreatorValues = {'name': 'my-widget', 'spec': 'Count the widgets.\nReport the count.'}
+testCreatorData = { \
+    'documentInputValue': { \
+        'creator-widget-name': ' my-widget ', \
+        'creator-widget-spec': 'Count the widgets.\nReport the count.' \
+    }, \
+    'systemFetch': {'../SKILL.md': '# Skill\n'} \
+}
+
+
+# The expected landing page call log
+function testCreatorLandingLog(error, history):
+    return testCreatorLandingLogEx(error, history, false)
+endfunction
+
+
+function testCreatorLandingLogEx(error, history, confirmClear):
+    log = [ \
+        ['documentSetTitle', ['The Test Creator']], \
+        ['markdownPrint', ['# The Test Creator', '', 'The Test Creator generates a test project.']] \
+    ]
+    if error != null:
+        arrayPush(log, ['markdownPrint', ['', '**Error:** ' + error]])
+    endif
+    arrayPush(log, ['markdownPrint', ['', '## Project Types', '', '| Project Type | Description |', '| --- | --- |']])
+    arrayPush(log, ['markdownPrint', ["| [Test\\-⁠Widget Project](#var.vType='widget') | A test project |"]])
+    arrayPush(log, ['markdownPrint', [ \
+        '', \
+        '## How It Works', \
+        '', \
+        ['1. Create a project.', '2. Run `make commit`.'], \
+        '', \
+        '## History' \
+    ]])
+    if !history:
+        arrayPush(log, ['markdownPrint', ['', 'No projects have been created yet.']])
+        return log
+    endif
+    for entry in history:
+        elements = [ \
+            {'text': objectGet(entry, 'display')}, \
+            {'html': 'b', 'elem': {'text': objectGet(entry, 'title')}}, \
+            {'text': ' '} \
+        ]
+        if !objectGet(entry, 'unknown'):
+            arrayPush(elements, formsLinkButtonElements('Load', '<function>'), {'text': ' | '})
+        endif
+        arrayPush(elements, formsLinkButtonElements('Remove', '<function>'))
+        arrayPush(log, ['elementModelRender', [{'html': 'p', 'elem': elements}]])
+    endfor
+    if confirmClear:
+        arrayPush(log, ['elementModelRender', [{'html': 'p', 'elem': [ \
+            {'text': 'Clear the history? '}, \
+            formsLinkButtonElements('Yes, Clear History', '<function>'), \
+            {'text': ' | '}, \
+            formsLinkButtonElements('Cancel', '<function>') \
+        ]}]])
+    else:
+        arrayPush(log, ['elementModelRender', [{'html': 'p', 'elem': formsLinkButtonElements('Clear History', '<function>')}]])
+    endif
+    return log
+endfunction
+
+
+# The expected form render call log
+function testCreatorFormLog(values, errorLines):
+    log = [ \
+        ['documentSetTitle', ['Test-Widget Project']], \
+        ['markdownPrint', ['[Back](#var=)', '', '# Test-Widget Project', '', 'A test project']] \
+    ]
+    for errorLine in errorLines:
+        arrayPush(log, ['markdownPrint', ['', '**Error:** ' + errorLine]])
+    endfor
+    elements = []
+    for field in objectGet(testCreatorType, 'fields'):
+        arrayPush(elements, creatorFieldElements(testCreatorApp, testCreatorType, field, objectGet(values, objectGet(field, 'name'), '')))
+    endfor
+    arrayPush(elements, {'html': 'p', 'elem': [ \
+        formsLinkButtonElements('Create', '<function>'), \
+        {'text': ' | '}, \
+        formsLinkButtonElements('Reset', '<function>') \
+    ]})
+    arrayPush(log, ['elementModelRender', [elements]])
+    return log
+endfunction
+
+
+# The expected call log prefix of a form create - the input reads and the session save
+function testCreatorCreateLog(values):
+    return [ \
+        ['documentInputValue', ['creator-widget-name']], \
+        ['documentInputValue', ['creator-widget-spec']], \
+        ['sessionStorageSet', ['testCreator.widget', jsonStringify(values)]] \
+    ]
+endfunction
+
+
+# The expected project render call log - "archive" is the download file name or the written file path
+function testCreatorProjectLog(archive, output):
+    log = [ \
+        ['documentSetTitle', ['my-widget']], \
+        ['markdownPrint', ["[Back](#var.vType='widget')", '', '# my\\-widget']] \
+    ]
+    if output != null:
+        arrayPush(log, ['markdownPrint', ['', 'Wrote `' + output + '`']])
+    else:
+        # The download URL is the mock's, from the archive's first bytes (the gzip header)
+        arrayPush(log, ['elementModelRender', [{ \
+            'html': 'p', \
+            'elem': { \
+                'html': 'a', \
+                'attr': {'href': 'blob:application/gzip-31,139,8,0,0,0,0,0', 'download': archive}, \
+                'elem': {'text': 'Download ' + archive} \
+            } \
+        }]])
+    endif
+    arrayExtend(log, [ \
+        ['markdownPrint', ['', '```']], \
+        ['markdownPrint', [[ \
+            'my-widget', \
+            '├── README.md', \
+            '├── lib', \
+            '│   └── widget.js (generated by make)', \
+            '└── skill', \
+            '    └── SKILL.md' \
+        ]]], \
+        ['markdownPrint', ['```']], \
+        ['markdownPrint', ['', 'To generate the code:', '', '```']], \
+        ['markdownPrint', [['tar xzf ' + archive, 'cd my-widget', 'make commit']]], \
+        ['markdownPrint', ['```']], \
+        ['markdownPrint', [ \
+            '', \
+            'The first `make commit` has Claude Code generate `lib/widget.js` from `SPEC.md`, then runs the tests.', \
+            '', \
+            'Claude Code asks you to trust the project directory when it starts; exit the session when it finishes. ' + \
+            'See [The Test Creator](#var=) for details.' \
+        ]] \
+    ])
+    return log
+endfunction
+
+
+# The expected history entry of the test values
+function testCreatorHistoryEntry():
+    return {'type': 'widget', 'title': 'my-widget', 'date': datetimeISOFormat(testCreatorNow), 'values': testCreatorValues}
+endfunction
+
+
+# Helper to mock all and the creation datetime
+function testCreatorMockAll(data):
+    unittestMockAll(data)
+    unittestMockOne('datetimeNow', testCreatorDatetimeNow)
+endfunction
+
+
+# Call the creator main entry point with the "type" argument, and optionally the "create" and "output" arguments
+async function testCreatorMainType(create, output):
+    systemGlobalSet('vType', 'widget')
+    systemGlobalSet('vCreate', create)
+    systemGlobalSet('vOutput', output)
+    creatorMain(testCreatorApp)
+    systemGlobalSet('vType', null)
+    systemGlobalSet('vCreate', null)
+    systemGlobalSet('vOutput', null)
+endfunction
+
+
+# Call the "Create" button click handler on the created project page (a form re-rendered with errors, whose Create
+# button creates the project directly)
+async function testCreatorCreatePageOnCreate():
+    systemGlobalSet('vType', 'widget')
+    systemGlobalSet('vCreate', true)
+    creatorOnCreate(testCreatorApp, testCreatorType)
+    systemGlobalSet('vType', null)
+    systemGlobalSet('vCreate', null)
+endfunction
+
+
+#
+# Callback-binding helpers
+#
+
+
+# Find an element's event callback in a call log - "matchFn" tests an element model for the one wanted
+function testFindCallback(model, event, matchFn):
+    type = systemType(model)
+    if type == 'array':
+        for item in model:
+            found = testFindCallback(item, event, matchFn)
+            if found != null:
+                return found
+            endif
+        endfor
+    elif type == 'object':
+        callback = objectGet(model, 'callback')
+        if callback != null && matchFn(model):
+            return objectGet(callback, event)
+        endif
+        return testFindCallback(objectGet(model, 'elem'), event, matchFn)
+    endif
+    return null
+endfunction
+
+
+# Element model match functions - a link button by its text, and an input by its ID
+function testMatchText(text, model):
+    elem = objectGet(model, 'elem')
+    return systemType(elem) == 'object' && objectGet(elem, 'text') == text
+endfunction
+
+function testMatchId(id, model):
+    attr = objectGet(model, 'attr')
+    return attr != null && objectGet(attr, 'id') == id
+endfunction
+
+
+# Verify a callback has the same effect as its handler - the optional "setupFn" seeds each mock scope
+async function testSameEffect(actualFn, expectedFn, data, setupFn):
+    unittestMockAll(data)
+    if(setupFn != null, setupFn())
+    expectedFn()
+    expected = unittestMockEnd()
+    unittestMockAll(data)
+    if(setupFn != null, setupFn())
+    actualFn()
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+
+
+# Verify a rendered link button's click callback has the same effect as its handler
+async function testVerifyClick(renderFn, text, expectedFn, data, setupFn):
+    unittestMockAll(data)
+    if(setupFn != null, setupFn())
+    renderFn()
+    found = testFindCallback(unittestMockEnd(), 'click', systemPartial(testMatchText, text))
+    testSameEffect(found, expectedFn, data, setupFn)
+endfunction
+
+
+#
+# The landing page
+#
+
+
+async function testCreatorMainLanding():
+    unittestMockAll()
+    creatorMain(testCreatorApp)
+    unittestDeepEqual(unittestMockEnd(), testCreatorLandingLog(null, []))
+endfunction
+unittestRunTest('testCreatorMainLanding')
+
+
+async function testCreatorMainLandingUnknownType():
+    systemGlobalSet('vType', 'x')
+    unittestMockAll()
+    creatorMain(testCreatorApp)
+    calls = unittestMockEnd()
+    systemGlobalSet('vType', null)
+    unittestDeepEqual(calls, testCreatorLandingLog('Unknown project type \\"x\\"', []))
+endfunction
+unittestRunTest('testCreatorMainLandingUnknownType')
+
+
+# Seed the history with two entries - one of an unknown project type
+function testCreatorHistorySeed():
+    localStorageSet('testCreator.history', jsonStringify([ \
+        {'type': 'widget', 'title': 'my-widget', 'date': '2026-09-29T12:00:00+00:00', 'values': testCreatorValues}, \
+        {'type': 'retired', 'title': 'old-service', 'date': '2026-09-28T08:30:00+00:00', 'values': {'name': 'old-service'}} \
+    ]))
+endfunction
+
+
+testCreatorHistoryDisplay = [ \
+    {'display': '2026-09-29 12:00 - Test-Widget Project - ', 'title': 'my-widget'}, \
+    {'display': '2026-09-28 08:30 - Unknown project type "retired" - ', 'title': 'old-service', 'unknown': true} \
+]
+
+
+async function testCreatorMainLandingHistory():
+    unittestMockAll()
+    testCreatorHistorySeed()
+    creatorMain(testCreatorApp)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    unittestDeepEqual(calls, testCreatorLandingLog(null, testCreatorHistoryDisplay))
+endfunction
+unittestRunTest('testCreatorMainLandingHistory')
+
+
+async function testCreatorMainLandingHistoryInvalid():
+    # The history is validated against its schema - an invalid history is empty
+    unittestMockAll()
+    localStorageSet('testCreator.history', '{"not": "an array"}')
+    creatorMain(testCreatorApp)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = testCreatorLandingLog(null, [])
+    lastCall = arrayPop(expected)
+    arrayPush(expected, ['systemLogDebug', ['schema.bare: Invalid value {"not":"an array"} (type "object"), expected type "array"']], lastCall)
+    unittestDeepEqual(calls, expected)
+
+    # Malformed entry
+    unittestMockAll()
+    localStorageSet('testCreator.history', jsonStringify([ \
+        {'type': 'widget', 'title': 'my-widget', 'date': '2026-09-29T12:00:00+00:00', 'values': {'name': 1}} \
+    ]))
+    creatorMain(testCreatorApp)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = testCreatorLandingLog(null, [])
+    lastCall = arrayPop(expected)
+    arrayPush(expected, \
+        ['systemLogDebug', ['schema.bare: Invalid value 1 (type "number") for member "0.values.name", expected type "string"']], lastCall)
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorMainLandingHistoryInvalid')
+
+
+function testCreatorOnHistoryLoad():
+    unittestMockAll()
+    testCreatorHistorySeed()
+    creatorOnHistoryLoad(testCreatorApp, 0)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    unittestDeepEqual(calls, [ \
+        ['sessionStorageSet', ['testCreator.widget', jsonStringify(testCreatorValues)]], \
+        ['windowSetLocation', ["#var.vType='widget'"]] \
+    ])
+endfunction
+unittestRunTest('testCreatorOnHistoryLoad')
+
+
+function testCreatorOnHistoryRemove():
+    unittestMockAll()
+    testCreatorHistorySeed()
+    creatorOnHistoryRemove(testCreatorApp, 0)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [['localStorageSet', ['testCreator.history', jsonStringify([ \
+        {'type': 'retired', 'title': 'old-service', 'date': '2026-09-28T08:30:00+00:00', 'values': {'name': 'old-service'}} \
+    ])]]]
+    arrayExtend(expected, testCreatorLandingLog(null, arraySlice(testCreatorHistoryDisplay, 1)))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorOnHistoryRemove')
+
+
+function testCreatorOnHistoryClear():
+    # The "Clear History" button asks for confirmation
+    unittestMockAll()
+    testCreatorHistorySeed()
+    creatorRenderLanding(testCreatorApp, null, true)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    unittestDeepEqual(calls, testCreatorLandingLogEx(null, testCreatorHistoryDisplay, true))
+
+    # Confirm
+    unittestMockAll()
+    testCreatorHistorySeed()
+    creatorOnHistoryClearConfirm(testCreatorApp)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [['localStorageRemove', ['testCreator.history']]]
+    arrayExtend(expected, testCreatorLandingLog(null, []))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorOnHistoryClear')
+
+
+async function testCreatorHistoryBindings():
+    # The history is seeded in every mock scope
+    mainFn = systemPartial(creatorMain, testCreatorApp)
+    confirmFn = systemPartial(creatorRenderLanding, testCreatorApp, null, true)
+    testVerifyClick(mainFn, 'Load', systemPartial(creatorOnHistoryLoad, testCreatorApp, 0), null, testCreatorHistorySeed)
+    testVerifyClick(mainFn, 'Remove', systemPartial(creatorOnHistoryRemove, testCreatorApp, 0), null, testCreatorHistorySeed)
+    testVerifyClick(mainFn, 'Clear History', confirmFn, null, testCreatorHistorySeed)
+    testVerifyClick(confirmFn, 'Yes, Clear History', systemPartial(creatorOnHistoryClearConfirm, testCreatorApp), null, \
+        testCreatorHistorySeed)
+    testVerifyClick(confirmFn, 'Cancel', systemPartial(creatorRenderLanding, testCreatorApp, null, false), null, \
+        testCreatorHistorySeed)
+endfunction
+unittestRunTest('testCreatorHistoryBindings')
+
+
+function testCreatorHistoryAdd():
+    unittestMockAll()
+    now = testCreatorNow
+    ix = 0
+    while ix < creatorHistoryMax + 1:
+        creatorHistoryAdd(testCreatorApp, testCreatorType, 'widget-' + ix, {'name': 'widget-' + ix}, now + ix * 60000)
+        ix = ix + 1
+    endwhile
+    history = creatorHistoryLoad(testCreatorApp)
+    unittestMockEnd()
+    unittestEqual(arrayLength(history), creatorHistoryMax)
+    unittestEqual(objectGet(arrayGet(history, 0), 'title'), 'widget-' + creatorHistoryMax)
+    unittestEqual(objectGet(arrayGet(history, creatorHistoryMax - 1), 'title'), 'widget-1')
+endfunction
+unittestRunTest('testCreatorHistoryAdd')
+
+
+function testCreatorHistoryAddDuplicate():
+    # A project created again with the same values replaces its entry, newest first
+    unittestMockAll()
+    now = testCreatorNow
+    creatorHistoryAdd(testCreatorApp, testCreatorType, 'widget-a', {'name': 'widget-a', 'spec': 'a'}, now)
+    creatorHistoryAdd(testCreatorApp, testCreatorType, 'widget-b', {'name': 'widget-b', 'spec': 'b'}, now + 60000)
+    creatorHistoryAdd(testCreatorApp, testCreatorType, 'widget-a', {'spec': 'a', 'name': 'widget-a'}, now + 120000)
+    history = creatorHistoryLoad(testCreatorApp)
+    unittestMockEnd()
+    unittestDeepEqual(history, [ \
+        {'type': 'widget', 'title': 'widget-a', 'date': datetimeISOFormat(now + 120000), 'values': {'name': 'widget-a', 'spec': 'a'}}, \
+        {'type': 'widget', 'title': 'widget-b', 'date': datetimeISOFormat(now + 60000), 'values': {'name': 'widget-b', 'spec': 'b'}} \
+    ])
+
+    # The same values of a different project type are a separate entry
+    unittestMockAll()
+    otherType = {'name': 'other'}
+    creatorHistoryAdd(testCreatorApp, testCreatorType, 'widget-a', {'name': 'widget-a'}, now)
+    creatorHistoryAdd(testCreatorApp, otherType, 'widget-a', {'name': 'widget-a'}, now + 60000)
+    history = creatorHistoryLoad(testCreatorApp)
+    unittestMockEnd()
+    unittestEqual(arrayLength(history), 2)
+endfunction
+unittestRunTest('testCreatorHistoryAddDuplicate')
+
+
+#
+# The project type form page
+#
+
+
+async function testCreatorMainForm():
+    unittestMockAll()
+    testCreatorMainType(null, null)
+    unittestDeepEqual(unittestMockEnd(), testCreatorFormLog({}, []))
+endfunction
+unittestRunTest('testCreatorMainForm')
+
+
+async function testCreatorMainFormSession():
+    # The form is pre-filled from the browser session
+    unittestMockAll()
+    sessionStorageSet('testCreator.widget', jsonStringify({'name': 'fungus-simulator', 'spec': 'Grow.'}))
+    testCreatorMainType(null, null)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    unittestDeepEqual(calls, testCreatorFormLog({'name': 'fungus-simulator', 'spec': 'Grow.'}, []))
+
+    # Invalid session values are ignored
+    unittestMockAll()
+    sessionStorageSet('testCreator.widget', '[1, 2]')
+    testCreatorMainType(null, null)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [['systemLogDebug', ['schema.bare: Invalid value [1,2] (type "array"), expected type "dict"']]]
+    arrayExtend(expected, testCreatorFormLog({}, []))
+    unittestDeepEqual(calls, expected)
+
+    # Session values must be strings
+    unittestMockAll()
+    sessionStorageSet('testCreator.widget', '{"name": 1}')
+    testCreatorMainType(null, null)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [['systemLogDebug', ['schema.bare: Invalid value 1 (type "number") for member "name", expected type "string"']]]
+    arrayExtend(expected, testCreatorFormLog({}, []))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorMainFormSession')
+
+
+function testCreatorOnReset():
+    unittestMockAll()
+    sessionStorageSet('testCreator.widget', jsonStringify(testCreatorValues))
+    creatorOnReset(testCreatorApp, testCreatorType)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [['sessionStorageRemove', ['testCreator.widget']]]
+    arrayExtend(expected, testCreatorFormLog({}, []))
+    arrayPush(expected, ['windowSetLocation', ["#var.vType='widget'"]])
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorOnReset')
+
+
+async function testCreatorResetBinding():
+    testVerifyClick(systemPartial(creatorRenderForm, testCreatorApp, testCreatorType, testCreatorValues, []), 'Reset', \
+        systemPartial(creatorOnReset, testCreatorApp, testCreatorType), null)
+endfunction
+unittestRunTest('testCreatorResetBinding')
+
+
+function testCreatorOnChange():
+    unittestMockAll(testCreatorData)
+    creatorOnChange(testCreatorApp, testCreatorType)
+    unittestDeepEqual(unittestMockEnd(), testCreatorCreateLog(testCreatorValues))
+endfunction
+unittestRunTest('testCreatorOnChange')
+
+
+async function testCreatorChangeBinding():
+    # Both the text input and the textarea save the form values on change
+    for id in ['creator-widget-name', 'creator-widget-spec']:
+        unittestMockAll()
+        creatorRenderForm(testCreatorApp, testCreatorType, {}, [])
+        found = testFindCallback(unittestMockEnd(), 'change', systemPartial(testMatchId, id))
+        testSameEffect(found, systemPartial(creatorOnChange, testCreatorApp, testCreatorType), testCreatorData)
+    endfor
+endfunction
+unittestRunTest('testCreatorChangeBinding')
+
+
+#
+# Project creation
+#
+
+
+async function testCreatorOnCreate():
+    # The form page's Create button saves the values and opens the created project page
+    unittestMockAll(testCreatorData)
+    creatorOnCreate(testCreatorApp, testCreatorType)
+    expected = testCreatorCreateLog(testCreatorValues)
+    arrayPush(expected, ['windowSetLocation', ["#var.vCreate=true&var.vType='widget'"]])
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+unittestRunTest('testCreatorOnCreate')
+
+
+async function testCreatorMainCreate():
+    # The created project page creates the project from the session values
+    testCreatorMockAll({'systemFetch': {'../SKILL.md': '# Skill\n'}})
+    sessionStorageSet('testCreator.widget', jsonStringify(testCreatorValues))
+    testCreatorMainType(true, null)
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    expected = [ \
+        ['systemFetch', ['../SKILL.md']], \
+        ['localStorageSet', ['testCreator.history', jsonStringify([testCreatorHistoryEntry()])]] \
+    ]
+    arrayExtend(expected, testCreatorProjectLog('my-widget.tar.gz', null))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorMainCreate')
+
+
+async function testCreatorOnCreatePage():
+    # The Create button on the created project page (a form with errors) creates the project directly
+    testCreatorMockAll(testCreatorData)
+    testCreatorCreatePageOnCreate()
+    expected = testCreatorCreateLog(testCreatorValues)
+    arrayExtend(expected, [ \
+        ['systemFetch', ['../SKILL.md']], \
+        ['localStorageSet', ['testCreator.history', jsonStringify([testCreatorHistoryEntry()])]] \
+    ])
+    arrayExtend(expected, testCreatorProjectLog('my-widget.tar.gz', null))
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+unittestRunTest('testCreatorOnCreatePage')
+
+
+async function testCreatorOnCreateEmpty():
+    unittestMockAll()
+    testCreatorCreatePageOnCreate()
+    values = {'name': '', 'spec': ''}
+    expected = testCreatorCreateLog(values)
+    arrayExtend(expected, testCreatorFormLog(values, ['Name is required', 'Specification is required']))
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+unittestRunTest('testCreatorOnCreateEmpty')
+
+
+async function testCreatorOnCreateInvalid():
+    # The project type validates the form values
+    data = jsonParse(jsonStringify(testCreatorData))
+    objectSet(objectGet(data, 'documentInputValue'), 'creator-widget-name', 'bad')
+    unittestMockAll(data)
+    testCreatorCreatePageOnCreate()
+    values = objectCopy(testCreatorValues)
+    objectSet(values, 'name', 'bad')
+    expected = testCreatorCreateLog(values)
+    arrayExtend(expected, testCreatorFormLog(values, ['The name is bad']))
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+unittestRunTest('testCreatorOnCreateInvalid')
+
+
+async function testCreatorOnCreateFetchError():
+    data = jsonParse(jsonStringify(testCreatorData))
+    objectSet(data, 'systemFetch', {})
+    unittestMockAll(data)
+    testCreatorCreatePageOnCreate()
+    expected = testCreatorCreateLog(testCreatorValues)
+    arrayPush(expected, ['systemFetch', ['../SKILL.md']])
+    arrayExtend(expected, testCreatorFormLog(testCreatorValues, ['Failed to fetch the test-build skill']))
+    unittestDeepEqual(unittestMockEnd(), expected)
+endfunction
+unittestRunTest('testCreatorOnCreateFetchError')
+
+
+async function testCreatorMainOutput():
+    # The "output" argument writes the archive to the file, with the form values from the browser session
+    testCreatorMockAll({'systemFetch': {'../SKILL.md': '# Skill\n', 'out/my-widget.tar.gz': '{}'}})
+    sessionStorageSet('testCreator.widget', jsonStringify(testCreatorValues))
+    testCreatorMainType(null, 'out/my-widget.tar.gz')
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+
+    # The write's request model carries the archive bytes - check its shape, then compare the rest of the log
+    writeCall = arrayGet(calls, 1)
+    request = arrayGet(arrayGet(writeCall, 1), 0)
+    unittestEqual(arrayGet(writeCall, 0), 'systemFetch')
+    unittestEqual(objectGet(request, 'url'), 'out/my-widget.tar.gz')
+    unittestDeepEqual(arraySlice(objectGet(request, 'body'), 0, 3), [31, 139, 8])
+    arrayDelete(calls, 1)
+    expected = [ \
+        ['systemFetch', ['../SKILL.md']], \
+        ['localStorageSet', ['testCreator.history', jsonStringify([testCreatorHistoryEntry()])]] \
+    ]
+    arrayExtend(expected, testCreatorProjectLog('out/my-widget.tar.gz', 'out/my-widget.tar.gz'))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorMainOutput')
+
+
+async function testCreatorMainOutputError():
+    testCreatorMockAll({'systemFetch': {'../SKILL.md': '# Skill\n'}})
+    sessionStorageSet('testCreator.widget', jsonStringify(testCreatorValues))
+    testCreatorMainType(null, 'out/my-widget.tar.gz')
+    calls = unittestMockEnd()
+    arrayDelete(calls, 0)
+    arrayDelete(calls, 1)
+    expected = [['systemFetch', ['../SKILL.md']]]
+    arrayExtend(expected, testCreatorFormLog(testCreatorValues, ['Failed to write "out/my-widget.tar.gz"']))
+    unittestDeepEqual(calls, expected)
+endfunction
+unittestRunTest('testCreatorMainOutputError')
+
+
+async function testCreatorCreateBinding():
+    testVerifyClick(systemPartial(creatorRenderForm, testCreatorApp, testCreatorType, {}, []), 'Create', \
+        systemPartial(creatorOnCreate, testCreatorApp, testCreatorType), testCreatorData)
+endfunction
+unittestRunTest('testCreatorCreateBinding')

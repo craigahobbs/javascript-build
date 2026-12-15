@@ -1,0 +1,233 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+include 'creator.bare'
+include 'creatorUtil.bare'
+
+
+#
+# The javascript-build Creator - the creator application and its JavaScript package project type
+#
+
+
+# The javascript-build Creator main entry point
+async function creatorJavaScriptMain():
+    creatorMain(creatorJavaScriptApp)
+endfunction
+
+
+# Compute a package's module name from its name - the name's words in camel case (e.g. "my-package" is "myPackage")
+function creatorJavaScriptModule(package):
+    module = ''
+    for word in stringSplit(package, '-'):
+        module = module + if(module == '', word, stringUpper(stringSlice(word, 0, 1)) + stringSlice(word, 1))
+    endfor
+    return module
+endfunction
+
+
+# Create the JavaScript package project model
+function creatorJavaScriptProject(values, skillText, mtime):
+    author = objectGet(values, 'author')
+    github = objectGet(values, 'github')
+    package = objectGet(values, 'package')
+    description = objectGet(values, 'description')
+    module = creatorJavaScriptModule(package)
+    libPath = 'lib/' + module + '.js'
+    testPath = 'test/test' + stringUpper(stringSlice(module, 0, 1)) + stringSlice(module, 1) + '.js'
+    files = [ \
+        ['.gitignore', creatorText(['/build/', '/node_modules/', '/Makefile.base', '/jsdoc.json', '/package-lock.json'])], \
+        ['CLAUDE.md', creatorJavaScriptFileCLAUDE(package, description, libPath, testPath)], \
+        ['LICENSE', creatorFileLICENSE(author, datetimeYear(mtime))], \
+        ['Makefile', creatorJavaScriptFileMakefile(github, package, libPath)], \
+        ['package.json', creatorJavaScriptFilePackage(author, objectGet(values, 'email'), github, package, description)], \
+        ['README.md', creatorJavaScriptFileREADME(github, package, description)], \
+        ['SPEC.md', creatorJavaScriptFileSPEC(github, package, description, objectGet(values, 'spec'), module, libPath, testPath)], \
+        ['.claude/skills/javascript-build/SKILL.md', skillText] \
+    ]
+    return creatorProject(package, files, mtime, [libPath, testPath], 'runs the tests, lint, documentation, and coverage.')
+endfunction
+
+
+function creatorJavaScriptFileCLAUDE(package, description, libPath, testPath):
+    return creatorText([ \
+        '# CLAUDE.md', \
+        '', \
+        'Notes for coding agents working in this repository.', \
+        '', \
+        '## Project overview', \
+        '', \
+        package + ' is a JavaScript package. ' + description, \
+        '', \
+        'The package specification is `SPEC.md`. The package is `' + libPath + '`, an ES module, and its unit tests are', \
+        'in `' + testPath + '`.', \
+        '', \
+        '## javascript-build', \
+        '', \
+        'This is a [javascript-build](https://github.com/craigahobbs/javascript-build#readme) package. Read the', \
+        'javascript-build skill, `.claude/skills/javascript-build/SKILL.md`, before running tests, lint, or coverage,', \
+        'changing the Makefile, adding or upgrading a dependency, optimizing or simplifying the code, or preparing a', \
+        'release. The Makefile downloads javascript-build\'s `Makefile.base` on first use.', \
+        '', \
+        '- `make commit` - run the tests, lint, documentation, and coverage; the gate before committing', \
+        '- `make test` - run the unit tests (`TEST=\'name\'` runs the tests that match a name pattern)', \
+        '- `make lint` - run the static analysis', \
+        '- `make doc` - build the API documentation', \
+        '- `make cover` - run the unit tests with coverage', \
+        '- `make clean` - remove the build directory, `node_modules`, and the downloaded javascript-build files', \
+        '', \
+        '`make` generates `' + libPath + '` with Claude Code when it does not exist -', \
+        'inside a coding agent, create it before running `make`.', \
+        '', \
+        '## Responsible Maintenance', \
+        '', \
+        'This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100%', \
+        'unit test coverage, minimal total dependencies, pedantic static analysis, and no unused code. The', \
+        'javascript-build skill says how each is carried out here.', \
+        '', \
+        '- The unit tests must pass with 100% coverage - `make cover` fails otherwise.', \
+        '- The package has no runtime dependencies. Do not add a dependency without the user\'s agreement.', \
+        '- `make lint` must report nothing.', \
+        '- Delete unused code, and its tests.' \
+    ])
+endfunction
+
+
+function creatorJavaScriptFileMakefile(github, package, libPath):
+    license = creatorLicenseLines(github, package)
+    lines = [ \
+        '# ' + arrayGet(license, 0), \
+        '# ' + arrayGet(license, 1), \
+        '', \
+        '', \
+        '# Download javascript-build', \
+        'JAVASCRIPT_BUILD_DIR ?= ../javascript-build', \
+        'define WGET', \
+        'ifeq \'$$(wildcard $(notdir $(1)))\' \'\'', \
+        '$$(info Downloading $(notdir $(1)))', \
+        '$$(shell [ -f $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) ] && cp $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) . || $(call WGET_CMD, $(1)))', \
+        'endif', \
+        'endef', \
+        'WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi', \
+        '$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))', \
+        '$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))', \
+        '', \
+        '', \
+        '# Include javascript-build', \
+        'include Makefile.base', \
+        '', \
+        '', \
+        'clean:', \
+        '\trm -rf Makefile.base jsdoc.json', \
+        '', \
+        '' \
+    ]
+    arrayExtend(lines, creatorMakefileAgentLines(libPath))
+    arrayExtend(lines, [ \
+        '', \
+        '', \
+        '# The package is generated before its development dependencies are installed', \
+        'build/npm.build: | ' + libPath \
+    ])
+    return creatorText(lines)
+endfunction
+
+
+function creatorJavaScriptFilePackage(author, email, github, package, description):
+    return creatorText([ \
+        '{', \
+        '    "type": "module",', \
+        '    "name": "' + package + '",', \
+        '    "version": "0.9.0",', \
+        '    "description": ' + jsonStringify(description) + ',', \
+        '    "keywords": [', \
+        '        "' + package + '"', \
+        '    ],', \
+        '    "homepage": "https://github.com/' + github + '/' + package + '#readme",', \
+        '    "bugs": "https://github.com/' + github + '/' + package + '/issues",', \
+        '    "license": "MIT",', \
+        '    "author": {', \
+        '        "name": ' + jsonStringify(author) + ',', \
+        '        "email": ' + jsonStringify(email) + ',', \
+        '        "url": "https://github.com/' + github + '"', \
+        '    },', \
+        '    "files": [', \
+        '        "lib/**/*"', \
+        '    ],', \
+        '    "scripts": {', \
+        '        "test": "node --test test/"', \
+        '    }', \
+        '}' \
+    ])
+endfunction
+
+
+function creatorJavaScriptFileREADME(github, package, description):
+    return creatorText([ \
+        '# ' + package, \
+        '', \
+        '[![npm](https://img.shields.io/npm/v/' + package + ')](https://www.npmjs.com/package/' + package + ')', \
+        '[![GitHub](https://img.shields.io/github/license/' + github + '/' + package + ')]' + \
+            '(https://github.com/' + github + '/' + package + '/blob/main/LICENSE)', \
+        creatorBadgeResponsible, \
+        '', \
+        description, \
+        '', \
+        '', \
+        '## Links', \
+        '', \
+        '- [API Documentation](https://' + github + '.github.io/' + package + '/)', \
+        '- [Source code](https://github.com/' + github + '/' + package + ')', \
+        '', \
+        '', \
+        '## Development', \
+        '', \
+        'This package is developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme).' \
+    ])
+endfunction
+
+
+function creatorJavaScriptFileSPEC(github, package, description, spec, module, libPath, testPath):
+    license = creatorLicenseLines(github, package)
+    return creatorFileSPEC(package, description, spec, 'javascript-build', [ \
+        '- Implement the package in `' + libPath + '`, an ES module with named exports. Begin it with a', \
+        '  `/** @module lib/' + module + ' */` comment and document every export with a JSDoc comment - `make doc`', \
+        '  builds the API documentation from them.', \
+        '- Write unit tests in `' + testPath + '` with `node:test` and `node:assert` - every important and reasonably', \
+        '  possible case, with 100% coverage.', \
+        '- Begin every source file with the license header:', \
+        '', \
+        '  ```', \
+        '  // ' + arrayGet(license, 0), \
+        '  // ' + arrayGet(license, 1), \
+        '  ```', \
+        '' \
+    ])
+endfunction
+
+
+# The JavaScript package project type
+creatorJavaScriptType = { \
+    'name': 'package', \
+    'title': 'JavaScript Package', \
+    'description': 'A JavaScript package - an ES module with unit tests, 100% coverage, static analysis, and API ' + \
+        'documentation - publishable to [npm](https://www.npmjs.com/)', \
+    'fields': creatorPackageFields('what the package does - its API and behavior'), \
+    'validate': creatorPackageValidate, \
+    'project': creatorJavaScriptProject \
+}
+
+
+# The javascript-build Creator application
+creatorJavaScriptApp = { \
+    'id': 'javascriptBuildCreator', \
+    'title': 'The javascript-build Creator', \
+    'intro': 'The javascript-build Creator generates a ' + \
+        '[javascript-build](https://github.com/craigahobbs/javascript-build#readme) JavaScript package project from ' + \
+        'your specification. Choose a project type, fill in its form, and download the project archive. Its Makefile ' + \
+        'has [Claude Code](https://claude.com/product/claude-code#featureTerminal) write the code. The project is ' + \
+        '[Responsibly Maintained](https://craigahobbs.github.io/responsible-maintenance/) from its first commit.', \
+    'howItWorks': creatorHowItWorks('javascript-build', 'the tests, lint, documentation, and coverage'), \
+    'skill': 'javascript-build', \
+    'types': [creatorJavaScriptType] \
+}

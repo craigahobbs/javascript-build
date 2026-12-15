@@ -1,0 +1,185 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+include <unittest.bare>
+include <unittestMock.bare>
+include '../creatorJavaScript.bare'
+
+
+# The form values of a valid package
+testCreatorJavaScriptValues = { \
+    'author': 'Jane "JD" Doe', \
+    'email': 'janedoe@example.com', \
+    'github': 'janedoe', \
+    'package': 'my-package', \
+    'description': 'Sum "numbers" quickly.', \
+    'spec': 'Export a function that sums an array of numbers.\nAn empty array sums to zero.' \
+}
+
+
+# Helper to get a project's file texts by file name
+function testCreatorJavaScriptTexts(project):
+    texts = {}
+    for file in objectGet(project, 'files'):
+        objectSet(texts, objectGet(file, 'name'), objectGet(file, 'bytes'))
+    endfor
+    return texts
+endfunction
+
+
+async function testCreatorJavaScriptMain():
+    unittestMockAll()
+    creatorJavaScriptMain()
+    calls = unittestMockEnd()
+    unittestDeepEqual(arrayGet(calls, 0), ['documentSetTitle', ['The javascript-build Creator']])
+    unittestDeepEqual(arrayGet(calls, 3), ['markdownPrint', ["| [JavaScript Package](#var.vType='package') | " + \
+        objectGet(creatorJavaScriptType, 'description') + ' |']])
+    unittestDeepEqual(arrayGet(calls, 4), ['markdownPrint', [ \
+        '', \
+        '## How It Works', \
+        '', \
+        creatorHowItWorks('javascript-build', 'the tests, lint, documentation, and coverage'), \
+        '', \
+        '## History' \
+    ]])
+    unittestEqual(arrayLength(calls), 6)
+endfunction
+unittestRunTest('testCreatorJavaScriptMain')
+
+
+function testCreatorJavaScriptApp():
+    unittestEqual(objectGet(creatorJavaScriptApp, 'id'), 'javascriptBuildCreator')
+    unittestEqual(objectGet(creatorJavaScriptApp, 'skill'), 'javascript-build')
+    unittestDeepEqual(objectGet(creatorJavaScriptApp, 'types'), [creatorJavaScriptType])
+    unittestEqual(objectGet(creatorJavaScriptType, 'name'), 'package')
+    unittestEqual(objectGet(creatorJavaScriptType, 'title'), 'JavaScript Package')
+    unittestDeepEqual(objectGet(creatorJavaScriptType, 'fields'), creatorPackageFields('what the package does - its API and behavior'))
+    unittestEqual(objectGet(creatorJavaScriptType, 'validate'), creatorPackageValidate)
+    unittestEqual(objectGet(creatorJavaScriptType, 'project'), creatorJavaScriptProject)
+endfunction
+unittestRunTest('testCreatorJavaScriptApp')
+
+
+function testCreatorJavaScriptModule():
+    unittestEqual(creatorJavaScriptModule('my-package'), 'myPackage')
+    unittestEqual(creatorJavaScriptModule('package'), 'package')
+    unittestEqual(creatorJavaScriptModule('my-2nd-package'), 'my2ndPackage')
+endfunction
+unittestRunTest('testCreatorJavaScriptModule')
+
+
+function testCreatorJavaScriptProject():
+    mtime = datetimeISOParse('2026-09-29T12:00:00Z')
+    project = creatorJavaScriptProject(testCreatorJavaScriptValues, '# Skill\n', mtime)
+    unittestEqual(objectGet(project, 'id'), 'my-package')
+    unittestDeepEqual(objectGet(project, 'generated'), ['lib/myPackage.js', 'test/testMyPackage.js'])
+    unittestEqual(objectGet(project, 'note'), 'The first `make commit` has Claude Code generate `lib/myPackage.js` and ' + \
+        '`test/testMyPackage.js` from `SPEC.md`, then runs the tests, lint, documentation, and coverage.')
+    names = []
+    for file in objectGet(project, 'files'):
+        arrayPush(names, objectGet(file, 'name'))
+        unittestEqual(objectGet(file, 'mtime'), mtime)
+    endfor
+    unittestDeepEqual(names, [ \
+        'my-package/.gitignore', \
+        'my-package/CLAUDE.md', \
+        'my-package/LICENSE', \
+        'my-package/Makefile', \
+        'my-package/package.json', \
+        'my-package/README.md', \
+        'my-package/SPEC.md', \
+        'my-package/.claude/skills/javascript-build/SKILL.md' \
+    ])
+    texts = testCreatorJavaScriptTexts(project)
+
+    # .gitignore
+    unittestEqual(objectGet(texts, 'my-package/.gitignore'), '/build/\n/node_modules/\n/Makefile.base\n/jsdoc.json\n/package-lock.json\n')
+
+    # CLAUDE.md
+    claude = objectGet(texts, 'my-package/CLAUDE.md')
+    claudeLines = stringSplitLines(claude)
+    unittestEqual(arrayGet(claudeLines, 0), '# CLAUDE.md')
+    unittestEqual(arrayGet(claudeLines, 6), 'my-package is a JavaScript package. Sum "numbers" quickly.')
+    unittestEqual(arrayGet(claudeLines, 8), \
+        'The package specification is `SPEC.md`. The package is `lib/myPackage.js`, an ES module, and its unit tests are')
+    unittestEqual(arrayGet(claudeLines, 9), 'in `test/testMyPackage.js`.')
+    unittestEqual(stringIndexOf(claude, 'javascript-build skill, `.claude/skills/javascript-build/SKILL.md`, before') >= 0, true)
+    unittestEqual(stringIndexOf(claude, '`make` generates `lib/myPackage.js` with Claude Code when it does not exist -\ninside a coding agent') >= 0, true)
+    unittestEqual(stringIndexOf(claude, '[Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/)') >= 0, true)
+
+    # LICENSE
+    unittestEqual(arrayGet(stringSplitLines(objectGet(texts, 'my-package/LICENSE')), 2), 'Copyright (c) 2026 Jane "JD" Doe')
+
+    # Makefile
+    makefile = objectGet(texts, 'my-package/Makefile')
+    unittestEqual(stringStartsWith(makefile, '# Licensed under the MIT License\n' + \
+        '# https://github.com/janedoe/my-package/blob/main/LICENSE\n\n\n# Download javascript-build\n' + \
+        'JAVASCRIPT_BUILD_DIR ?= ../javascript-build\ndefine WGET\n'), true)
+    unittestEqual(stringIndexOf(makefile, '$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))\n' + \
+        '$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))\n\n\n' + \
+        '# Include javascript-build\ninclude Makefile.base\n\n\nclean:\n\trm -rf Makefile.base jsdoc.json\n\n\n' + \
+        '# The coding agent - ') >= 0, true)
+    unittestEqual(stringIndexOf(makefile, arrayJoin(creatorMakefileAgentLines('lib/myPackage.js'), '\n') + '\n\n\n') >= 0, true)
+    unittestEqual(stringEndsWith(makefile, '\n\n\n# The package is generated before its development dependencies are installed\n' + \
+        'build/npm.build: | lib/myPackage.js\n'), true)
+
+    # package.json
+    package = jsonParse(objectGet(texts, 'my-package/package.json'))
+    unittestDeepEqual(package, { \
+        'type': 'module', \
+        'name': 'my-package', \
+        'version': '0.9.0', \
+        'description': 'Sum "numbers" quickly.', \
+        'keywords': ['my-package'], \
+        'homepage': 'https://github.com/janedoe/my-package#readme', \
+        'bugs': 'https://github.com/janedoe/my-package/issues', \
+        'license': 'MIT', \
+        'author': {'name': 'Jane "JD" Doe', 'email': 'janedoe@example.com', 'url': 'https://github.com/janedoe'}, \
+        'files': ['lib/**/*'], \
+        'scripts': {'test': 'node --test test/'} \
+    })
+    unittestEqual(stringStartsWith(objectGet(texts, 'my-package/package.json'), '{\n    "type": "module",\n    "name": "my-package",\n'), true)
+
+    # README.md
+    unittestEqual(objectGet(texts, 'my-package/README.md'), creatorText([ \
+        '# my-package', \
+        '', \
+        '[![npm](https://img.shields.io/npm/v/my-package)](https://www.npmjs.com/package/my-package)', \
+        '[![GitHub](https://img.shields.io/github/license/janedoe/my-package)](https://github.com/janedoe/my-package/blob/main/LICENSE)', \
+        creatorBadgeResponsible, \
+        '', \
+        'Sum "numbers" quickly.', \
+        '', \
+        '', \
+        '## Links', \
+        '', \
+        '- [API Documentation](https://janedoe.github.io/my-package/)', \
+        '- [Source code](https://github.com/janedoe/my-package)', \
+        '', \
+        '', \
+        '## Development', \
+        '', \
+        'This package is developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme).' \
+    ]))
+
+    # SPEC.md
+    unittestEqual(objectGet(texts, 'my-package/SPEC.md'), creatorFileSPEC('my-package', 'Sum "numbers" quickly.', \
+        'Export a function that sums an array of numbers.\nAn empty array sums to zero.', 'javascript-build', [ \
+        '- Implement the package in `lib/myPackage.js`, an ES module with named exports. Begin it with a', \
+        '  `/** @module lib/myPackage */` comment and document every export with a JSDoc comment - `make doc`', \
+        '  builds the API documentation from them.', \
+        '- Write unit tests in `test/testMyPackage.js` with `node:test` and `node:assert` - every important and reasonably', \
+        '  possible case, with 100% coverage.', \
+        '- Begin every source file with the license header:', \
+        '', \
+        '  ```', \
+        '  // Licensed under the MIT License', \
+        '  // https://github.com/janedoe/my-package/blob/main/LICENSE', \
+        '  ```', \
+        '' \
+    ]))
+
+    # The skill
+    unittestEqual(objectGet(texts, 'my-package/.claude/skills/javascript-build/SKILL.md'), '# Skill\n')
+endfunction
+unittestRunTest('testCreatorJavaScriptProject')

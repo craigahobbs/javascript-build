@@ -1,0 +1,197 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+include <unittest.bare>
+include '../creatorUtil.bare'
+
+
+function testCreatorText():
+    unittestEqual(creatorText(['a', 'b']), 'a\nb\n')
+    unittestEqual(creatorText([]), '\n')
+endfunction
+unittestRunTest('testCreatorText')
+
+
+function testCreatorPackageFields():
+    names = []
+    for field in creatorPackageFields('what it does'):
+        arrayPush(names, objectGet(field, 'name'))
+    endfor
+    unittestDeepEqual(names, ['author', 'email', 'github', 'package', 'description', 'spec'])
+    unittestDeepEqual(arrayGet(creatorPackageFields('what it does'), 5), \
+        {'name': 'spec', 'label': 'Specification', 'hint': 'what it does', 'multiline': true})
+endfunction
+unittestRunTest('testCreatorPackageFields')
+
+
+function testCreatorPackageValidate():
+    emailError = 'The author email must be an email address (e.g. "janedoe@example.com")'
+    githubError = 'The GitHub user must be letters, digits, and hyphens (e.g. "janedoe")'
+    packageError = 'The package name must be lowercase letters, digits, and hyphens, starting with a letter (e.g. "my-package")'
+
+    # Valid values
+    for values in [ \
+        {'email': 'janedoe@example.com', 'github': 'janedoe', 'package': 'my-package'}, \
+        {'email': 'jane.doe+npm@mail.example.com', 'github': 'Jane-Doe-2', 'package': 'p'}, \
+        {'email': 'a@b', 'github': '7up', 'package': 'my-package-2' } \
+    ]:
+        unittestDeepEqual(creatorPackageValidate(values), [])
+    endfor
+
+    # Invalid email addresses
+    for email in ['janedoe', 'jane doe@example.com', 'jane@doe@example.com', '@example.com', 'janedoe@']:
+        unittestDeepEqual(creatorPackageValidate({'email': email, 'github': 'janedoe', 'package': 'my-package'}), [emailError])
+    endfor
+
+    # Invalid GitHub users
+    for github in ['jane doe', '-janedoe', 'janedoe-', 'jane--doe', 'jane_doe', 'jane/doe']:
+        unittestDeepEqual(creatorPackageValidate({'email': 'a@b', 'github': github, 'package': 'my-package'}), [githubError])
+    endfor
+
+    # Invalid package names
+    for package in ['My-Package', '3d-viewer', 'my_package', 'my package', '-my-package', 'my-package-', 'my--package', '@scope/my-package']:
+        unittestDeepEqual(creatorPackageValidate({'email': 'a@b', 'github': 'janedoe', 'package': package}), [packageError])
+    endfor
+
+    # Missing values
+    unittestDeepEqual(creatorPackageValidate({}), [emailError, githubError, packageError])
+endfunction
+unittestRunTest('testCreatorPackageValidate')
+
+
+function testCreatorLicenseLines():
+    unittestDeepEqual(creatorLicenseLines('janedoe', 'my-package'), \
+        ['Licensed under the MIT License', 'https://github.com/janedoe/my-package/blob/main/LICENSE'])
+endfunction
+unittestRunTest('testCreatorLicenseLines')
+
+
+function testCreatorFileLICENSE():
+    lines = stringSplitLines(creatorFileLICENSE('Jane Doe', 2026))
+    unittestEqual(arrayGet(lines, 0), 'The MIT License (MIT)')
+    unittestEqual(arrayGet(lines, 2), 'Copyright (c) 2026 Jane Doe')
+    unittestEqual(arrayLength(lines), 22)
+endfunction
+unittestRunTest('testCreatorFileLICENSE')
+
+
+function testCreatorBadgeResponsible():
+    unittestEqual(creatorBadgeResponsible, '[![Responsible Maintenance]' + \
+        '(https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)')
+endfunction
+unittestRunTest('testCreatorBadgeResponsible')
+
+
+function testCreatorTreeLines():
+    unittestDeepEqual(creatorTreeLines('app', ['b.txt', 'A.txt', 'dir/c.txt', 'dir/sub/d.txt', 'dir/sub/e.txt', '.hidden/f.txt']), [ \
+        'app', \
+        '├── A.txt', \
+        '├── b.txt', \
+        '├── .hidden', \
+        '│   └── f.txt', \
+        '└── dir', \
+        '    ├── c.txt', \
+        '    └── sub', \
+        '        ├── d.txt', \
+        '        └── e.txt' \
+    ])
+    unittestDeepEqual(creatorTreeLines('app', []), ['app'])
+endfunction
+unittestRunTest('testCreatorTreeLines')
+
+
+function testCreatorMakefileAgentLines():
+    unittestDeepEqual(creatorMakefileAgentLines('lib/widget.js'), [ \
+        '# The coding agent - Claude Code, Claude Code with an Ollama model (OLLAMA="model"), or Grok Build (GROK=1)', \
+        'ifneq ($(GROK),)', \
+        'AGENT := Grok Build', \
+        'AGENT_CMD := grok --effort high', \
+        'else ifneq ($(OLLAMA),)', \
+        'AGENT := Claude Code with $(OLLAMA)', \
+        'AGENT_CMD := ollama launch claude --model $(OLLAMA) --yes --', \
+        'else', \
+        'AGENT := Claude Code', \
+        'AGENT_CMD := claude --model opus --effort high', \
+        'endif', \
+        '', \
+        '', \
+        "# Generate the package from its specification, if it doesn't exist. The coding agent runs interactively", \
+        '# with file edits pre-approved - exit the session when it finishes', \
+        'lib/widget.js:', \
+        '\t@test -z "$$CLAUDECODE$$GROK_AGENT" || ' + \
+            '{ echo "$@ does not exist - create it first (it is not generated inside a coding agent)"; exit 1; }', \
+        '\t@echo', \
+        '\t@echo "========================================================================"', \
+        '\t@echo "  Generating $@ from SPEC.md with $(AGENT)..."', \
+        '\t@echo "========================================================================"', \
+        '\t@echo', \
+        '\t$(AGENT_CMD) --permission-mode acceptEdits @SPEC.md', \
+        '\ttest -f $@' \
+    ])
+endfunction
+unittestRunTest('testCreatorMakefileAgentLines')
+
+
+function testCreatorProject():
+    mtime = datetimeISOParse('2026-09-29T12:00:00Z')
+    unittestDeepEqual(creatorProject('my-widget', [['README.md', 'Hello\n'], ['lib/a.txt', '']], mtime, ['lib/widget.js'], 'runs the tests.'), { \
+        'id': 'my-widget', \
+        'files': [ \
+            {'name': 'my-widget/README.md', 'bytes': 'Hello\n', 'mtime': mtime}, \
+            {'name': 'my-widget/lib/a.txt', 'bytes': '', 'mtime': mtime} \
+        ], \
+        'generated': ['lib/widget.js'], \
+        'note': 'The first `make commit` has Claude Code generate `lib/widget.js` from `SPEC.md`, then runs the tests.' \
+    })
+endfunction
+unittestRunTest('testCreatorProject')
+
+
+function testCreatorPathsText():
+    unittestEqual(creatorPathsText(['a']), '`a`')
+    unittestEqual(creatorPathsText(['a', 'b']), '`a` and `b`')
+    unittestEqual(creatorPathsText(['a', 'b', 'c']), '`a`, `b`, and `c`')
+    unittestEqual(creatorPathsText(['a', 'b', 'c', 'd']), '`a`, `b`, `c`, and `d`')
+endfunction
+unittestRunTest('testCreatorPathsText')
+
+
+function testCreatorFileSPEC():
+    unittestEqual(creatorFileSPEC('my-widget', 'A widget counter.', 'Count the widgets.\nReport the count.', 'test-build', \
+        ['- Implement the package in `lib/widget.js`.']), creatorText([ \
+        '# my-widget', \
+        '', \
+        'A widget counter.', \
+        '', \
+        '## Specification', \
+        '', \
+        'Count the widgets.', \
+        'Report the count.', \
+        '', \
+        '## Implementation', \
+        '', \
+        'Implement the package described above:', \
+        '', \
+        '- First, read the test-build skill, `.claude/skills/test-build/SKILL.md`, and `CLAUDE.md`.', \
+        '- Implement the package in `lib/widget.js`.', \
+        '- Add no dependency that the specification does not name.', \
+        '- Describe the package and show how to use it in `README.md`, in place of its description paragraph.', \
+        '- Run `make commit` and fix every test failure, lint warning, and coverage gap until it passes.', \
+        '- Then follow the skill\'s "After a meaningful change" section: run its simplification loop over the new', \
+        '  code - and its profile-guided optimization loop first, if the package has a workload worth measuring -', \
+        '  and run `make commit` again.' \
+    ]))
+endfunction
+unittestRunTest('testCreatorFileSPEC')
+
+
+function testCreatorHowItWorks():
+    lines = creatorHowItWorks('test-build', 'the tests and lint')
+    unittestEqual(arrayLength(lines), 20)
+    unittestEqual(arrayGet(lines, 0), "1. Fill in a project type's form and click **Create**. Your entries are kept for the browser session, and each")
+    unittestEqual(arrayGet(lines, 3), '3. In the project directory, run `make commit`. The first run has Claude Code, in your terminal, write the')
+    unittestEqual(arrayGet(lines, 7), '   claude --model opus --effort high --permission-mode acceptEdits @SPEC.md')
+    unittestEqual(arrayGet(lines, 11), '   implementation instructions), `CLAUDE.md`, and the bundled test-build skill, writes the code and its')
+    unittestEqual(arrayGet(lines, 13), '   the session and `make commit` runs the tests and lint.')
+endfunction
+unittestRunTest('testCreatorHowItWorks')

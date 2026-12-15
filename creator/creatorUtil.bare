@@ -1,0 +1,256 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
+
+
+#
+# Shared helpers for the creator application and its project types
+#
+
+
+# Helper to join a file's lines with a trailing newline
+function creatorText(lines):
+    return arrayJoin(lines, '\n') + '\n'
+endfunction
+
+
+# The package form fields - "specHint" is the specification hint
+function creatorPackageFields(specHint):
+    return [ \
+        {'name': 'author', 'label': 'Author name'}, \
+        {'name': 'email', 'label': 'Author email'}, \
+        {'name': 'github', 'label': 'GitHub user', 'hint': 'e.g. "janedoe"'}, \
+        {'name': 'package', 'label': 'Package name', 'hint': 'e.g. "my-package"'}, \
+        {'name': 'description', 'label': 'Description', 'hint': 'one sentence'}, \
+        {'name': 'spec', 'label': 'Specification', 'hint': specHint, 'multiline': true} \
+    ]
+endfunction
+
+
+# Validate the package form values - returns an array of error messages
+function creatorPackageValidate(values):
+    errors = []
+    if !regexMatch(creatorEmailRegex, objectGet(values, 'email', '')):
+        arrayPush(errors, 'The author email must be an email address (e.g. "janedoe@example.com")')
+    endif
+    if !regexMatch(creatorGitHubRegex, objectGet(values, 'github', '')):
+        arrayPush(errors, 'The GitHub user must be letters, digits, and hyphens (e.g. "janedoe")')
+    endif
+    if !regexMatch(creatorPackageRegex, objectGet(values, 'package', '')):
+        arrayPush(errors, 'The package name must be lowercase letters, digits, and hyphens, starting with a letter ' + \
+            '(e.g. "my-package")')
+    endif
+    return errors
+endfunction
+
+
+# The package form value regular expressions
+creatorEmailRegex = regexNew('^[^@\\s]+@[^@\\s]+$')
+creatorGitHubRegex = regexNew('^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$')
+creatorPackageRegex = regexNew('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')
+
+
+# The source file license header's two lines, without the comment prefix
+function creatorLicenseLines(github, package):
+    return ['Licensed under the MIT License', 'https://github.com/' + github + '/' + package + '/blob/main/LICENSE']
+endfunction
+
+
+# Create the MIT license file text
+function creatorFileLICENSE(copyright, year):
+    return creatorText([ \
+        'The MIT License (MIT)', \
+        '', \
+        'Copyright (c) ' + year + ' ' + copyright, \
+        '', \
+        'Permission is hereby granted, free of charge, to any person obtaining a copy', \
+        'of this software and associated documentation files (the "Software"), to deal', \
+        'in the Software without restriction, including without limitation the rights', \
+        'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell', \
+        'copies of the Software, and to permit persons to whom the Software is', \
+        'furnished to do so, subject to the following conditions:', \
+        '', \
+        'The above copyright notice and this permission notice shall be included in all', \
+        'copies or substantial portions of the Software.', \
+        '', \
+        'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR', \
+        'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,', \
+        'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE', \
+        'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER', \
+        'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,', \
+        'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE', \
+        'SOFTWARE.' \
+    ])
+endfunction
+
+
+# The README's Responsible Maintenance badge
+creatorBadgeResponsible = '[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)]' + \
+    '(https://craigahobbs.github.io/responsible-maintenance/)'
+
+
+# Compute a directory tree's text lines from an array of file paths
+function creatorTreeLines(name, paths):
+    root = {'files': [], 'dirs': {}}
+    for path in paths:
+        parts = stringSplit(path, '/')
+        node = root
+        for part, ixPart in parts:
+            if ixPart < arrayLength(parts) - 1:
+                dirs = objectGet(node, 'dirs')
+                if !objectHas(dirs, part):
+                    objectSet(dirs, part, {'files': [], 'dirs': {}})
+                endif
+                node = objectGet(dirs, part)
+            else:
+                arrayPush(objectGet(node, 'files'), part)
+            endif
+        endfor
+    endfor
+    lines = [name]
+    creatorTreeLinesHelper(root, '', lines)
+    return lines
+endfunction
+
+
+# Helper to add a directory tree node's lines - files first, then directories, each in name order
+function creatorTreeLinesHelper(node, prefix, lines):
+    files = arraySort(objectGet(node, 'files'), creatorCompareNames)
+    dirs = objectGet(node, 'dirs')
+    dirNames = arraySort(objectKeys(dirs), creatorCompareNames)
+    count = arrayLength(files) + arrayLength(dirNames)
+    ix = 0
+    for file in files:
+        ix = ix + 1
+        arrayPush(lines, prefix + if(ix == count, '└── ', '├── ') + file)
+    endfor
+    for dirName in dirNames:
+        ix = ix + 1
+        arrayPush(lines, prefix + if(ix == count, '└── ', '├── ') + dirName)
+        creatorTreeLinesHelper(objectGet(dirs, dirName), prefix + if(ix == count, '    ', '│   '), lines)
+    endfor
+endfunction
+
+
+# Compare two file names, ignoring case
+function creatorCompareNames(name1, name2):
+    return systemCompare(stringLower(name1), stringLower(name2))
+endfunction
+
+
+# The Makefile lines that generate "target" from SPEC.md with a coding agent - Claude Code by default
+function creatorMakefileAgentLines(target):
+    return [ \
+        '# The coding agent - Claude Code, Claude Code with an Ollama model (OLLAMA="model"), or Grok Build (GROK=1)', \
+        'ifneq ($(GROK),)', \
+        'AGENT := Grok Build', \
+        'AGENT_CMD := grok --effort high', \
+        'else ifneq ($(OLLAMA),)', \
+        'AGENT := Claude Code with $(OLLAMA)', \
+        'AGENT_CMD := ollama launch claude --model $(OLLAMA) --yes --', \
+        'else', \
+        'AGENT := Claude Code', \
+        'AGENT_CMD := claude --model opus --effort high', \
+        'endif', \
+        '', \
+        '', \
+        '# Generate the package from its specification, if it doesn\'t exist. The coding agent runs interactively', \
+        '# with file edits pre-approved - exit the session when it finishes', \
+        target + ':', \
+        '\t@test -z "$$CLAUDECODE$$GROK_AGENT" || ' + \
+            '{ echo "$@ does not exist - create it first (it is not generated inside a coding agent)"; exit 1; }', \
+        '\t@echo', \
+        '\t@echo "========================================================================"', \
+        '\t@echo "  Generating $@ from SPEC.md with $(AGENT)..."', \
+        '\t@echo "========================================================================"', \
+        '\t@echo', \
+        '\t$(AGENT_CMD) --permission-mode acceptEdits @SPEC.md', \
+        '\ttest -f $@' \
+    ]
+endfunction
+
+
+# Create a project model from its [path, text] files - "id" (the package name, which is the project directory), its
+# "files" (each with "name", the file path within the project directory, "bytes", the file's text, and "mtime"), the
+# "generated" paths that the coding agent creates on the first "make commit", and the project page's "note" Markdown
+# text ("note" completes the sentence that says what the first "make commit" does)
+function creatorProject(id, files, mtime, generated, note):
+    projectFiles = []
+    for file in files:
+        arrayPush(projectFiles, {'name': id + '/' + arrayGet(file, 0), 'bytes': arrayGet(file, 1), 'mtime': mtime})
+    endfor
+    return { \
+        'id': id, \
+        'files': projectFiles, \
+        'generated': generated, \
+        'note': 'The first `make commit` has Claude Code generate ' + creatorPathsText(generated) + ' from `SPEC.md`, then ' + note \
+    }
+endfunction
+
+
+# Format paths as a Markdown code-span list - "`a`", "`a` and `b`", or "`a`, `b`, and `c`"
+function creatorPathsText(paths):
+    count = arrayLength(paths)
+    if count < 3:
+        return '`' + arrayJoin(paths, '` and `') + '`'
+    endif
+    return '`' + arrayJoin(arraySlice(paths, 0, count - 1), '`, `') + '`, and `' + arrayGet(paths, count - 1) + '`'
+endfunction
+
+
+# Create a SPEC.md file - the specification, then the implementation steps "lines" and the closing steps.
+# "skill" is the name of the project's bundled build skill.
+function creatorFileSPEC(package, description, spec, skill, lines):
+    text = [ \
+        '# ' + package, \
+        '', \
+        description, \
+        '', \
+        '## Specification', \
+        '', \
+        spec, \
+        '', \
+        '## Implementation', \
+        '', \
+        'Implement the package described above:', \
+        '', \
+        '- First, read the ' + skill + ' skill, `.claude/skills/' + skill + '/SKILL.md`, and `CLAUDE.md`.' \
+    ]
+    arrayExtend(text, lines)
+    arrayExtend(text, [ \
+        '- Add no dependency that the specification does not name.', \
+        '- Describe the package and show how to use it in `README.md`, in place of its description paragraph.', \
+        '- Run `make commit` and fix every test failure, lint warning, and coverage gap until it passes.', \
+        '- Then follow the skill\'s "After a meaningful change" section: run its simplification loop over the new', \
+        '  code - and its profile-guided optimization loop first, if the package has a workload worth measuring -', \
+        '  and run `make commit` again.' \
+    ])
+    return creatorText(text)
+endfunction
+
+
+# The landing page's "How It Works" Markdown lines - "skill" is the name of the bundled build skill and "checks"
+# is what "make commit" runs (e.g. "the tests, lint, and coverage")
+function creatorHowItWorks(skill, checks):
+    return [ \
+        '1. Fill in a project type\'s form and click **Create**. Your entries are kept for the browser session, and each', \
+        '   project you create is added to the history below.', \
+        '2. Extract the archive: `tar xzf <project>.tar.gz`.', \
+        '3. In the project directory, run `make commit`. The first run has Claude Code, in your terminal, write the', \
+        '   package:', \
+        '', \
+        '   ```', \
+        '   claude --model opus --effort high --permission-mode acceptEdits @SPEC.md', \
+        '   ```', \
+        '', \
+        '   Claude Code asks you to trust the new project directory, then reads `SPEC.md` (your specification plus', \
+        '   implementation instructions), `CLAUDE.md`, and the bundled ' + skill + ' skill, writes the code and its', \
+        '   unit tests, and runs `make commit` until it passes. File edits are pre-approved. When it finishes, exit', \
+        '   the session and `make commit` runs ' + checks + '.', \
+        '   [Claude Code](https://claude.com/product/claude-code#featureTerminal) must be installed and signed in.', \
+        '   Run `make commit OLLAMA=<model>` to use Claude Code with an', \
+        '   [Ollama model](https://docs.ollama.com/integrations/claude-code), or `make commit GROK=1` to use', \
+        '   [Grok Build](https://docs.x.ai/build/overview) instead.', \
+        '4. To improve the result, load the project from the history, refine the specification, and create it again -', \
+        '   or edit the project\'s `SPEC.md`, delete the generated code, and run `make commit` again.' \
+    ]
+endfunction
