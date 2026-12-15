@@ -14,18 +14,18 @@ Load this file from `../javascript-build/SKILL.md` if that file exists, otherwis
 
 ## Identify
 
-The consumer `Makefile` downloads `Makefile.base`, `eslint.config.js`, and `jsdoc.json` on first run, copies from `../javascript-build` when that tree exists, and `include`s the downloaded makefile. Those downloads are gitignored; `make clean` deletes them. Do not commit or hand-edit them. Do not rewrite the WGET stub.
+The consumer `Makefile` downloads `Makefile.base` and `jsdoc.json` on first run (older stubs also download an unused `eslint.config.js`), copies from `../javascript-build` when that tree exists, and `include`s the downloaded makefile. Those downloads are gitignored; `make clean` deletes them. Do not commit or hand-edit them. Do not rewrite the WGET stub.
 
 Layout: sources in `lib/`, tests in `test/`, metadata in `package.json`.
 
 ## Commands
 
-Run from the consumer repo root. `make` installs c8, eslint, jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev` and records `build/npm.build`. Extra packages belong in `package.json`, not a one-off `npm install`.
+Run from the consumer repo root. `make` installs c8, simple-lint (the `simple-esm-lint` package), jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev` and records `build/npm.build`. Extra packages belong in `package.json`, not a one-off `npm install`.
 
 | Target | Purpose |
 | --- | --- |
 | `make test` | `node --test` on `test/` |
-| `make lint` | eslint on `eslint.config.js`, `lib/`, and `test/` |
+| `make lint` | simple-lint on `lib/` and `test/` (no config file; disable a rule with `--disable RULE` in `LINT_ARGS` or a `// simple-lint-disable-next-line RULE` comment) |
 | `make cover` | c8 coverage; **fails under 100%** unless the Makefile overrides `C8_ARGS` |
 | `make commit` | `test` + `lint` + `doc` + `cover` — the quality gate |
 | `make clean` | `build/`, `node_modules/`, `package-lock.json` (consumer stubs also remove the downloads) |
@@ -60,7 +60,7 @@ Version for packages is `version` in `package.json`. Bump it only as part of a r
 After this skill, read the consumer `Makefile` and `CLAUDE.md`. Common knobs (full catalog in the README):
 
 - `USE_JSDOM` — add jsdom as a development dependency
-- `ESLINT_ARGS` — eslint paths (default `lib/ test/`; often appended after include)
+- `LINT_ARGS` — simple-lint arguments (default `lib/ test/`; often appended after include; `ESLINT_ARGS` is the deprecated name)
 - `C8_ARGS` — c8 flags (default includes `--100`)
 - `GHPAGES_SRC` — must be set **before** `include Makefile.base`
 - `NODE_IMAGE` — container image for `USE_DOCKER` / `USE_PODMAN`
@@ -72,4 +72,4 @@ Do not lower the coverage gate, skip `cover`, or leave untested branches. `/* c8
 - Add jest, mocha, vitest, ava, prettier, or another task runner
 - Switch the Makefile from npm to yarn or pnpm
 - Add TypeScript, CI configs, or Makefile-stub rewrites unless asked
-- Treat downloaded `Makefile.base` / `eslint.config.js` / `jsdoc.json` as project source
+- Treat downloaded `Makefile.base` / `jsdoc.json` as project source

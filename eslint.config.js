@@ -1,6 +1,9 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/javascript-build/blob/main/LICENSE
 
+// Deprecated - javascript-build lints with simple-lint, which needs no configuration file. This file is
+// kept so that older consumer makefiles that download it continue to work.
+
 import globals from 'globals';
 import js from '@eslint/js';
 

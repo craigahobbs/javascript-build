@@ -7,7 +7,7 @@ package development.
 - Run unit tests with [node --test](https://nodejs.org/api/test.html)
 - Code coverage using [c8](https://www.npmjs.com/package/c8)
   - 100% code coverage enforced (configurable)
-- Static code analysis using [eslint](https://www.npmjs.com/package/eslint)
+- Static code analysis using [simple-lint](https://github.com/craigahobbs/simple-lint#readme)
 - Package documentation using [jsdoc](https://www.npmjs.com/package/jsdoc)
 - Publish the package to [npm](https://www.npmjs.com/)
 - Publish application or documentation to [GitHub Pages](https://pages.github.com/)
@@ -53,17 +53,16 @@ endef
 WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))
 $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
-$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/eslint.config.js))
 
 # Include javascript-build
 include Makefile.base
 
 clean:
-	rm -rf Makefile.base jsdoc.json eslint.config.js
+	rm -rf Makefile.base jsdoc.json
 ~~~
 
-Note that the makefile automatically downloads "Makefile.base", "jsdoc.json", and "eslint.config.js"
-from javascript-build. It continually updates its development dependencies to the
+Note that the makefile automatically downloads "Makefile.base" and "jsdoc.json" from
+javascript-build. It continually updates its development dependencies to the
 latest stable versions.
 
 Here is a typical javascript-build project ".gitignore" file:
@@ -72,13 +71,15 @@ Here is a typical javascript-build project ".gitignore" file:
 /build/
 /node_modules/
 /Makefile.base
-/eslint.config.js
 /jsdoc.json
 /package-lock.json
 ~~~
 
-Notice that "Makefile.base", "eslint.config.js", and "jsdoc.json" are ignored because
-they are downloaded by the Makefile.
+Notice that "Makefile.base" and "jsdoc.json" are ignored because they are downloaded by the
+Makefile.
+
+Older makefiles also download "eslint.config.js". javascript-build no longer uses it, so you can
+remove it from the makefile, the "clean" rule, and ".gitignore".
 
 
 ## Coding Agents
@@ -124,7 +125,11 @@ make test TEST='My Test'
 
 ### lint
 
-Run eslint on JavaScript source files under the "lib" directory.
+Run [simple-lint](https://github.com/craigahobbs/simple-lint#readme) on the JavaScript source files
+under the "lib" and "test" directories. simple-lint needs no configuration file: its rules match
+javascript-build's former ESLint configuration. Disable a rule for all files with simple-lint's
+`--disable RULE` option in `LINT_ARGS`, or in part of a file with a `simple-lint-disable` directive
+comment.
 
 ### doc
 
@@ -192,12 +197,12 @@ make -j commit
 ## Make Variables
 
 javascript-build exposes several make variables that can be modified in your makefile following the
-base makefile include. For example, to change the eslint tool's arguments:
+base makefile include. For example, to change the simple-lint tool's arguments:
 
 ~~~ make
 include Makefile.base
 
-ESLINT_ARGS := lib/ test/ scripts/
+LINT_ARGS := lib/ test/ scripts/
 ~~~
 
 The following variables are supported:
@@ -209,13 +214,13 @@ The following variables are supported:
 
 - `C8_ARGS` - The c8 tool's command line arguments. Default is "--100 --all --allowExternal --src lib/ --src test/".
 
-- `ESLINT_VERSION` - The [eslint](https://www.npmjs.com/package/eslint) package version.
+- `SIMPLE_LINT_VERSION` - The [simple-lint](https://github.com/craigahobbs/simple-lint#readme) package
+  version. The npm package is named [simple-esm-lint](https://www.npmjs.com/package/simple-esm-lint).
+  If empty, simple-lint is not installed.
 
-- `ESLINT_ARGS` - The eslint tool's command line arguments. Default is "lib/ test/".
+- `LINT_ARGS` - The simple-lint tool's command line arguments. Default is "lib/ test/".
 
-- `ESLINT_JS_VERSION` - The [@eslint/js](https://www.npmjs.com/package/@eslint/js) package version.
-
-- `GLOBALS_VERSION` - The [globals](https://www.npmjs.com/package/globals) package version.
+- `ESLINT_ARGS` - Deprecated. The default value of `LINT_ARGS`, for makefiles that predate simple-lint.
 
 - `JSDOC_VERSION` - The [jsdoc](https://www.npmjs.com/package/jsdoc) package version.
 

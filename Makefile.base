@@ -30,11 +30,11 @@ endif
 
 # Development dependencies
 C8_VERSION ?= ~12.0
-ESLINT_VERSION ?= ~10.14
-ESLINT_JS_VERSION ?= ~10.0
-GLOBALS_VERSION ?= ~17.14
 JSDOC_VERSION ?= ~4.0
 JSDOM_VERSION ?= ~30.1
+
+# simple-lint is the "simple-esm-lint" npm package (empty to not install)
+SIMPLE_LINT_VERSION ?= ~0.9
 
 # node --test
 NODE_TEST_ARGS ?= --test-reporter spec "$$($(strip $(NODE_SHELL) node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")'))"
@@ -42,8 +42,9 @@ NODE_TEST_ARGS ?= --test-reporter spec "$$($(strip $(NODE_SHELL) node -e 'consol
 # C8
 C8_ARGS ?= --100 --all --allowExternal --src lib/ --src test/
 
-# ESLint
+# simple-lint (ESLINT_ARGS is deprecated)
 ESLINT_ARGS ?= lib/ test/
+LINT_ARGS ?= $(ESLINT_ARGS)
 
 # jsdoc
 JSDOC_ARGS ?= -c jsdoc.json -r README.md lib/
@@ -58,7 +59,7 @@ ifneq '$(USE_DOCKER)' ''
 else ifneq '$(USE_PODMAN)' ''
 	if [ "$$(podman images -q $(NODE_IMAGE))" = "" ]; then podman pull -q $(NODE_IMAGE); fi
 endif
-	$(NODE_SHELL) npm install --no-audit --no-fund --save-dev c8@'$(C8_VERSION)' eslint@'$(ESLINT_VERSION)' @eslint/js@'$(ESLINT_JS_VERSION)' globals@'$(GLOBALS_VERSION)' jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
+	$(NODE_SHELL) npm install --no-audit --no-fund --save-dev c8@'$(C8_VERSION)'$(if $(SIMPLE_LINT_VERSION), simple-esm-lint@'$(SIMPLE_LINT_VERSION)') jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
 	mkdir -p $(dir $@)
 	touch $@
 
@@ -105,7 +106,7 @@ _cover: build/npm.build
 .PHONY: _lint lint
 lint: _lint
 _lint: build/npm.build
-	$(NODE_SHELL) npx eslint eslint.config.js$(if $(ESLINT_ARGS), $(ESLINT_ARGS))
+	$(NODE_SHELL) npx simple-lint$(if $(LINT_ARGS), $(LINT_ARGS))
 
 
 .PHONY: _doc doc
