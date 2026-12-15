@@ -31,7 +31,7 @@ endif
 # Development dependencies
 C8_VERSION ?= ~12.0
 JSDOC_VERSION ?= ~4.0
-JSDOM_VERSION ?= ~30.1
+JSDOM_VERSION ?= ~31.3
 
 # simple-esm-lint (empty to not install)
 SIMPLE_ESM_LINT_VERSION ?= ~1.0
