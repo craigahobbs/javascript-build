@@ -7,7 +7,7 @@ package development.
 - Run unit tests with [node --test](https://nodejs.org/api/test.html)
 - Code coverage using [c8](https://www.npmjs.com/package/c8)
   - 100% code coverage enforced (configurable)
-- Static code analysis using [simple-lint](https://github.com/craigahobbs/simple-lint#readme)
+- Static code analysis using [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
 - Package documentation using [jsdoc](https://www.npmjs.com/package/jsdoc)
 - Publish the package to [npm](https://www.npmjs.com/)
 - Publish application or documentation to [GitHub Pages](https://pages.github.com/)
@@ -125,11 +125,11 @@ make test TEST='My Test'
 
 ### lint
 
-Run [simple-lint](https://github.com/craigahobbs/simple-lint#readme) on the JavaScript source files
-under the "lib" and "test" directories. simple-lint needs no configuration file: its rules match
-javascript-build's former ESLint configuration. Disable a rule for all files with simple-lint's
-`--disable RULE` option in `LINT_ARGS`, or in part of a file with a `simple-lint-disable` directive
-comment.
+Run [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme) on the JavaScript
+source files under the "lib" and "test" directories. simple-esm-lint needs no configuration file:
+its rules match javascript-build's former ESLint configuration. Disable a rule for all files with
+simple-esm-lint's `--disable RULE` option in `LINT_ARGS`, or in part of a file with a
+`simple-esm-lint-disable` directive comment.
 
 ### doc
 
@@ -197,7 +197,7 @@ make -j commit
 ## Make Variables
 
 javascript-build exposes several make variables that can be modified in your makefile following the
-base makefile include. For example, to change the simple-lint tool's arguments:
+base makefile include. For example, to change the simple-esm-lint tool's arguments:
 
 ~~~ make
 include Makefile.base
@@ -214,13 +214,12 @@ The following variables are supported:
 
 - `C8_ARGS` - The c8 tool's command line arguments. Default is "--100 --all --allowExternal --src lib/ --src test/".
 
-- `SIMPLE_LINT_VERSION` - The [simple-lint](https://github.com/craigahobbs/simple-lint#readme) package
-  version. The npm package is named [simple-esm-lint](https://www.npmjs.com/package/simple-esm-lint).
-  If empty, simple-lint is not installed.
+- `SIMPLE_ESM_LINT_VERSION` - The [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
+  package version. If empty, simple-esm-lint is not installed.
 
-- `LINT_ARGS` - The simple-lint tool's command line arguments. Default is "lib/ test/".
+- `LINT_ARGS` - The simple-esm-lint tool's command line arguments. Default is "lib/ test/".
 
-- `ESLINT_ARGS` - Deprecated. The default value of `LINT_ARGS`, for makefiles that predate simple-lint.
+- `ESLINT_ARGS` - Deprecated. The default value of `LINT_ARGS`, for makefiles that predate simple-esm-lint.
 
 - `JSDOC_VERSION` - The [jsdoc](https://www.npmjs.com/package/jsdoc) package version.
 

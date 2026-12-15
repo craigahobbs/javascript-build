@@ -13,7 +13,7 @@ javascript-build is a GNU Make build system. The makefiles and shared configs *a
 | `SKILL.md` | Agent playbook for **downstream** packages |
 | `README.md` | Human reference for targets and variables |
 
-Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stubs also request `eslint.config.js`, which was removed - `make lint` uses simple-lint, which needs no config), or copy them from `../javascript-build` when that tree exists. Downstream agents load `SKILL.md` from `../javascript-build/SKILL.md` if that file exists, otherwise from `https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md`. This repo's `make gh-pages` is a no-op; GitHub Pages serves these files from the repo root. Do not assume a make target publishes Pages.
+Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stubs also request `eslint.config.js`, which was removed - `make lint` uses simple-esm-lint, which needs no config), or copy them from `../javascript-build` when that tree exists. Downstream agents load `SKILL.md` from `../javascript-build/SKILL.md` if that file exists, otherwise from `https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md`. This repo's `make gh-pages` is a no-op; GitHub Pages serves these files from the repo root. Do not assume a make target publishes Pages.
 
 `index.html` is a MarkdownUp shell for the README. Leave it unless the user asks.
 
@@ -55,7 +55,7 @@ Fixtures set `NODE_IMAGE := node:X`, and fixtures that run npm install also set 
 - Each public target is `x: _x` with the recipe on `_x`, so consumers can extend `x`. Keep that for new targets, and add them to the `_help` usage string (snapshotted in `help.txt`).
 - `GHPAGES_SRC` is read at include time (`ifneq`); empty disables the `gh-pages` target. `NODE_SHELL` / `PYTHON_SHELL` are `:=`, so `NODE_IMAGE` / `PYTHON_IMAGE` reach `docker run` only if set before the `include`. Fixtures always set variables before `include`, so snapshots won't catch expansion-timing changes.
 - `USE_JSDOM` appends jsdom to the npm install line.
-- Pinned versions (`C8_VERSION`, `SIMPLE_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
+- Pinned versions (`C8_VERSION`, `SIMPLE_ESM_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
 - `NODE_TEST_ARGS` embeds a `node -e` that selects `test/` vs `test/**/*.js` by Node version. Changing that string updates snapshots.
 - Recipe bodies: `$(NODE_SHELL)` is empty on the host and a container prefix otherwise. Keep commands written as `$(NODE_SHELL) node …` / `$(NODE_SHELL) npx …`.
 

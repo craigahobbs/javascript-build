@@ -20,12 +20,12 @@ Layout: sources in `lib/`, tests in `test/`, metadata in `package.json`.
 
 ## Commands
 
-Run from the consumer repo root. `make` installs c8, simple-lint (the `simple-esm-lint` package), jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev` and records `build/npm.build`. Extra packages belong in `package.json`, not a one-off `npm install`.
+Run from the consumer repo root. `make` installs c8, simple-esm-lint, jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev` and records `build/npm.build`. Extra packages belong in `package.json`, not a one-off `npm install`.
 
 | Target | Purpose |
 | --- | --- |
 | `make test` | `node --test` on `test/` |
-| `make lint` | simple-lint on `lib/` and `test/` (no config file; disable a rule with `--disable RULE` in `LINT_ARGS` or a `// simple-lint-disable-next-line RULE` comment) |
+| `make lint` | simple-esm-lint on `lib/` and `test/` (no config file; disable a rule with `--disable RULE` in `LINT_ARGS` or a `// simple-esm-lint-disable-next-line RULE` comment) |
 | `make cover` | c8 coverage; **fails under 100%** unless the Makefile overrides `C8_ARGS` |
 | `make commit` | `test` + `lint` + `doc` + `cover` — the quality gate |
 | `make clean` | `build/`, `node_modules/`, `package-lock.json` (consumer stubs also remove the downloads) |
@@ -60,7 +60,7 @@ Version for packages is `version` in `package.json`. Bump it only as part of a r
 After this skill, read the consumer `Makefile` and `CLAUDE.md`. Common knobs (full catalog in the README):
 
 - `USE_JSDOM` — add jsdom as a development dependency
-- `LINT_ARGS` — simple-lint arguments (default `lib/ test/`; often appended after include; `ESLINT_ARGS` is the deprecated name)
+- `LINT_ARGS` — simple-esm-lint arguments (default `lib/ test/`; often appended after include; `ESLINT_ARGS` is the deprecated name)
 - `C8_ARGS` — c8 flags (default includes `--100`)
 - `GHPAGES_SRC` — must be set **before** `include Makefile.base`
 - `NODE_IMAGE` — container image for `USE_DOCKER` / `USE_PODMAN`
