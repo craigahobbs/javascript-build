@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15
+
+- [248d157](https://github.com/craigahobbs/javascript-build/commit/248d157) - lint with simple-lint \(the simple-esm-lint package\) in place of eslint - add LINT_ARGS and SIMPLE_LINT_VERSION, deprecate ESLINT_ARGS and eslint.config.js
+
 ## 2026-11-01
 
 - [7b3e042](https://github.com/craigahobbs/javascript-build/commit/7b3e042) - eslint 10.14, globals 17.14
