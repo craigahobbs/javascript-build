@@ -2,6 +2,8 @@
 
 ## 2026-12-15
 
+- [71ca271](https://github.com/craigahobbs/javascript-build/commit/71ca271) - remove the deprecated eslint.config.js
+
 - [248d157](https://github.com/craigahobbs/javascript-build/commit/248d157) - lint with simple-lint \(the simple-esm-lint package\) in place of eslint - add LINT_ARGS and SIMPLE_LINT_VERSION, deprecate ESLINT_ARGS and eslint.config.js
 
 ## 2026-11-01
