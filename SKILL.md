@@ -14,7 +14,7 @@ Load this file from `../javascript-build/SKILL.md` if that file exists, otherwis
 
 ## Identify
 
-The consumer `Makefile` downloads `Makefile.base` and `jsdoc.json` on first run (older stubs also download an unused `eslint.config.js`), copies from `../javascript-build` when that tree exists, and `include`s the downloaded makefile. Those downloads are gitignored; `make clean` deletes them. Do not commit or hand-edit them. Do not rewrite the WGET stub.
+The consumer `Makefile` downloads `Makefile.base` and `jsdoc.json` on first run (older stubs also try to download `eslint.config.js`, which no longer exists - remove that line, its `clean` entry, and its `.gitignore` entry), copies from `../javascript-build` when that tree exists, and `include`s the downloaded makefile. Those downloads are gitignored; `make clean` deletes them. Do not commit or hand-edit them. Do not rewrite the WGET stub.
 
 Layout: sources in `lib/`, tests in `test/`, metadata in `package.json`.
 

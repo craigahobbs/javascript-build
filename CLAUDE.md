@@ -9,12 +9,11 @@ javascript-build is a GNU Make build system. The makefiles and shared configs *a
 | File | Role |
 | --- | --- |
 | `Makefile.base` | Build system consumers `include`. Targets: `help`, `test`, `lint`, `doc`, `cover`, `commit`, `publish`, `changelog`, `gh-pages`, `clean`, `superclean` |
-| `eslint.config.js` | Deprecated: `make lint` uses simple-lint, which needs no config. Kept so older consumer stubs that download it still work |
 | `jsdoc.json` | Shared JSDoc config (no snapshot tests; consumers re-download it) |
 | `SKILL.md` | Agent playbook for **downstream** packages |
 | `README.md` | Human reference for targets and variables |
 
-Consumer stubs wget `Makefile.base` / `jsdoc.json` (older stubs also `eslint.config.js`) from GitHub Pages, or copy them from `../javascript-build` when that tree exists. Downstream agents load `SKILL.md` from `../javascript-build/SKILL.md` if that file exists, otherwise from `https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md`. This repo's `make gh-pages` is a no-op; GitHub Pages serves these files from the repo root. Do not assume a make target publishes Pages.
+Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stubs also request `eslint.config.js`, which was removed - `make lint` uses simple-lint, which needs no config), or copy them from `../javascript-build` when that tree exists. Downstream agents load `SKILL.md` from `../javascript-build/SKILL.md` if that file exists, otherwise from `https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md`. This repo's `make gh-pages` is a no-op; GitHub Pages serves these files from the repo root. Do not assume a make target publishes Pages.
 
 `index.html` is a MarkdownUp shell for the README. Leave it unless the user asks.
 

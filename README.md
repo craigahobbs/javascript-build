@@ -78,8 +78,8 @@ Here is a typical javascript-build project ".gitignore" file:
 Notice that "Makefile.base" and "jsdoc.json" are ignored because they are downloaded by the
 Makefile.
 
-Older makefiles also download "eslint.config.js". javascript-build no longer uses it, so you can
-remove it from the makefile, the "clean" rule, and ".gitignore".
+Older makefiles also download "eslint.config.js". javascript-build no longer provides it, so remove
+it from the makefile, the "clean" rule, and ".gitignore".
 
 
 ## Coding Agents
