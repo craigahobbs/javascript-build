@@ -6,5 +6,5 @@ JSDOM_VERSION := ~X.Y
 JAVASCRIPT_BUILD_DIR := ../build-tools
 ICONS_SVG := images/logo.svg
 ICONS_DIR := build/app/
-ICONS_RENDERS := icon-192:192:192:%23005090 icon-maskable-512:512:410:%23005090
+ICONS_RENDERS = $(ICONS_RENDERS_DEFAULT) icon-1024:1024:1024:005090
 include ../../Makefile.base

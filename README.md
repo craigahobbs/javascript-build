@@ -190,20 +190,36 @@ own: it has no dependencies and runs anywhere Node does. The target copies it fr
 `JAVASCRIPT_BUILD_DIR` if that directory has it, and downloads it otherwise. Run the target after
 changing the icon, and commit the PNG files.
 
-The target exists only when `ICONS_RENDERS` is set - see
-[Pre-Include Make Variables](#pre-include-make-variables). For example:
+To use it, set `USE_ICONS` before the base makefile's include:
 
 ~~~ make
-ICONS_RENDERS := favicon-32:32:32:transparent apple-touch-icon:180:180:005090 \
-	icon-192:192:192:005090 icon-512:512:512:005090 icon-maskable-512:512:410:005090
+USE_ICONS := 1
 
 include Makefile.base
 ~~~
 
-Each render is "name:size:iconSize:background" - the PNG file's name (without ".png"), its width and
-height in pixels, the icon's width and height in pixels (centered - smaller for a maskable icon, in
-Android's safe zone), and the background, "transparent" or a hex color ("005090"). A home screen's or
-a manifest's icon is a full square over the background color - the system rounds its corners.
+The icon is "static/icon.svg" (`ICONS_SVG`), and its PNG files are written beside it (`ICONS_DIR`):
+
+- "favicon-32.png" - the favicon's fallback, for browsers that don't show an SVG favicon
+- "apple-touch-icon.png" - the home screen's icon (180 x 180)
+- "icon-192.png" and "icon-512.png" - the application manifest's icons
+- "icon-maskable-512.png" - the application manifest's maskable icon, the icon at 80% (in Android's
+  safe zone)
+
+Each, but the favicon's, is a full square over the icon's background color - the fill of the icon's
+first shape, a rect that fills its view box - and the system rounds its corners.
+
+To render other files, set `ICONS_RENDERS` instead - a list of renders, each
+"name:size:iconSize:background": the PNG file's name (without ".png"), its width and height in
+pixels, the icon's width and height in pixels (centered), and the background - "transparent",
+"icon" (the icon's background color), or a hex color ("005090"). The default renders are
+`ICONS_RENDERS_DEFAULT`, so to add one, use a recursive assignment:
+
+~~~ make
+ICONS_RENDERS = $(ICONS_RENDERS_DEFAULT) icon-1024:1024:1024:icon
+
+include Makefile.base
+~~~
 
 The renderer draws a subset of SVG: the elements "rect", "circle", "ellipse", "polygon", "polyline",
 and "path" (the commands M, L, H, V, A, and Z), each with "fill", "stroke" (a hex color or "none"),
@@ -344,8 +360,11 @@ include Makefile.base
 - `NODE_IMAGE` - The Node image for the `USE_DOCKER` and `USE_PODMAN` options. Default is
   "node:current-slim".
 
-- `ICONS_RENDERS` - The [icons](#icons) target's PNG renders, "name:size:iconSize:background". If
-  empty (the default), there is no icons target.
+- `USE_ICONS` - If set, the [icons](#icons) target renders the default PNG files
+  (`ICONS_RENDERS_DEFAULT`).
+
+- `ICONS_RENDERS` - The [icons](#icons) target's PNG renders, "name:size:iconSize:background".
+  Default is `ICONS_RENDERS_DEFAULT` if `USE_ICONS` is set. If empty, there is no icons target.
 
 - `ICONS_SVG` - The [icons](#icons) target's SVG icon. Default is "static/icon.svg".
 

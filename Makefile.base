@@ -60,11 +60,14 @@ JSDOC_ARGS ?= -c jsdoc.json -r README.md lib/
 # gh-pages source paths
 GHPAGES_SRC ?= build/doc/
 
-# Icons - the SVG icon, the directory of its PNG renders, and the renders (name:size:iconSize:background - empty to
-# disable the icons target)
+# Icons (make icons) - USE_ICONS renders the SVG icon into the default PNG files: the favicon's fallback, the home
+# screen's, and the application manifest's (the maskable one's icon at 80%, in Android's safe zone), over the icon's
+# background color. ICONS_RENDERS (name:size:iconSize:background) replaces them. With no renders, there's no icons target.
 ICONS_SVG ?= static/icon.svg
 ICONS_DIR ?= $(dir $(ICONS_SVG))
-ICONS_RENDERS ?=
+ICONS_RENDERS_DEFAULT := favicon-32:32:32:transparent apple-touch-icon:180:180:icon icon-192:192:192:icon \
+	icon-512:512:512:icon icon-maskable-512:512:410:icon
+ICONS_RENDERS ?= $(if $(USE_ICONS),$(ICONS_RENDERS_DEFAULT))
 
 # The javascript-build directory, from which the icons target copies the icon renderer (else it downloads it)
 JAVASCRIPT_BUILD_DIR ?= ../javascript-build

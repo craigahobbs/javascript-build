@@ -70,6 +70,7 @@ test('parseIcon', () => {
         }`),
         {
             'viewBox': [0, 0, 10, 10],
+            'background': [255, 255, 255],
             'shapes': [
                 {
                     'fill': [255, 255, 255],
@@ -89,6 +90,20 @@ test('parseIcon, viewBox', () => {
     for (const badSVG of ['<svg></svg>', svg('', ''), svg('', '0 0 10'), svg('', '0 0 0 10'), svg('', '0 0 10 0')]) {
         assert.throws(() => parseIcon(badSVG), {'message': 'The SVG has no valid viewBox'});
     }
+});
+
+
+test('parseIcon, background', () => {
+    // The fill of the first shape, a rect that fills the view box (rounded or not)
+    assert.deepEqual(parseIcon(svg('<rect width="10" height="10" rx="2" fill="#005090"/><circle r="1"/>')).background, [0, 80, 144]);
+    assert.deepEqual(parseIcon(svg('<rect x="-5" y="5" width="10" height="20" fill="#e49a62"/>', '-5 5 10 20')).background, [228, 154, 98]);
+    assert.equal(parseIcon(svg('<rect width="10" height="10" fill="none" stroke="#005090"/>')).background, null);
+
+    // Otherwise, none
+    assert.equal(parseIcon(svg('')).background, null);
+    assert.equal(parseIcon(svg('<circle r="1"/><rect width="10" height="10" fill="#005090"/>')).background, null);
+    assert.equal(parseIcon(svg('<rect width="10" height="9" fill="#005090"/>')).background, null);
+    assert.equal(parseIcon(svg('<rect x="1" width="10" height="10" fill="#005090"/>')).background, null);
 });
 
 
@@ -371,6 +386,7 @@ test('parseRender', () => {
     });
     assert.deepEqual(parseRender('icon:2:1:#FfFfFf').background, [255, 255, 255]);
     assert.deepEqual(parseRender('icon:2:1:000000').background, [0, 0, 0]);
+    assert.equal(parseRender('icon:2:1:icon').background, 'icon');
 });
 
 
@@ -406,6 +422,19 @@ test('main', () => {
             'message': 'Invalid render "x:1:2:transparent" - the icon size must be from 1 to the size'
         });
         assert.throws(() => readFileSync(join(tempDir, 'bad.png')), {'code': 'ENOENT'});
+
+        // The icon's background color
+        assert.deepEqual(main([svgPath, tempDir, 'icon-background:1:1:icon']), [join(tempDir, 'icon-background.png')]);
+        const [, idat] = pngChunks(readFileSync(join(tempDir, 'icon-background.png')));
+        assert.deepEqual([...inflateSync(idat.data)], [0, 0, 80, 144, 255]);
+
+        // An icon with no background color
+        const noBackgroundPath = join(tempDir, 'noBackground.svg');
+        writeFileSync(noBackgroundPath, svg('<circle cx="5" cy="5" r="5" fill="#005090"/>'));
+        assert.throws(() => main([noBackgroundPath, tempDir, 'no-background:1:1:transparent', 'no-background-2:1:1:icon']), {
+            'message': 'The icon has no background color - its first shape must be a rect that fills the view box'
+        });
+        assert.throws(() => readFileSync(join(tempDir, 'no-background.png')), {'code': 'ENOENT'});
     } finally {
         rmSync(tempDir, {'recursive': true});
     }

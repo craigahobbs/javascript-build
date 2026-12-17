@@ -6,7 +6,8 @@
 //     node icons.js <icon.svg> <outDir> <name>:<size>:<iconSize>:<background> ...
 //
 // Each render is a size x size PNG, <outDir>/<name>.png, with the icon drawn iconSize x iconSize in its center over the
-// background - "transparent", or a hex color ("005090", "#005090", or "%23005090").
+// background - "transparent", "icon" (the icon's background color - the fill of its first shape, a rect that fills the
+// view box), or a hex color ("005090", "#005090", or "%23005090").
 //
 // The SVG subset: the elements rect (x, y, width, height, rx, ry), circle (cx, cy, r), ellipse (cx, cy, rx, ry),
 // polygon and polyline (points), and path (d - the commands M, L, H, V, A, and Z, absolute and relative), each with
@@ -43,8 +44,9 @@ const paintAttributes = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'st
 const numberRegex = /[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
 
 
-// Parse an SVG icon - its view box ([x, y, width, height]) and its shapes, each with its subpaths (points and a closed
-// flag), fill and stroke colors ([r, g, b], or null for none), and stroke width
+// Parse an SVG icon - its view box ([x, y, width, height]), its background color (the fill of its first shape, if it's a
+// rect that fills the view box - [r, g, b], or null), and its shapes, each with its subpaths (points and a closed flag),
+// fill and stroke colors ([r, g, b], or null for none), and stroke width
 export function parseIcon(svg) {
     const viewBoxMatch = svg.match(/<svg\b[^>]*\bviewBox\s*=\s*["']([^"']*)["']/);
     const viewBox = viewBoxMatch === null ? [] : (viewBoxMatch[1].match(numberRegex) ?? []).map(Number);
@@ -53,6 +55,7 @@ export function parseIcon(svg) {
     }
 
     const shapes = [];
+    let background = null;
     const markup = svg.replace(/<!--[\s\S]*?-->|<\?[\s\S]*?\?>/g, '');
     for (const [, tag, attrText] of markup.matchAll(/<([A-Za-z][\w:-]*)\b([^>]*)>/g)) {
         if (ignoredElements.has(tag)) {
@@ -78,9 +81,15 @@ export function parseIcon(svg) {
                 throw new Error(`Unsupported stroke-linecap "${lineCap}" on an open path - strokes have round caps`);
             }
         }
+        if (shapes.length === 0 && tag === 'rect') {
+            const rectBox = ['x', 'y', 'width', 'height'].map((name) => (name in attrs ? parseNumber(attrs[name]) : 0));
+            if (rectBox.every((value, ix) => value === viewBox[ix])) {
+                background = shape.fill;
+            }
+        }
         shapes.push(shape);
     }
-    return {viewBox, shapes};
+    return {viewBox, background, shapes};
 }
 
 
@@ -421,7 +430,7 @@ export function encodePNG(pixels, size) {
 
 // Parse a render - name:size:iconSize:background
 export function parseRender(render) {
-    const match = render.match(/^([\w.-]+):(\d+):(\d+):(?:transparent|(?:#|%23)?([0-9a-fA-F]{6}))$/);
+    const match = render.match(/^([\w.-]+):(\d+):(\d+):(?:transparent|(icon)|(?:#|%23)?([0-9a-fA-F]{6}))$/);
     if (match === null) {
         throw new Error(`Invalid render "${render}" - name:size:iconSize:background`);
     }
@@ -429,7 +438,13 @@ export function parseRender(render) {
     if (iconSize === 0 || iconSize > size) {
         throw new Error(`Invalid render "${render}" - the icon size must be from 1 to the size`);
     }
-    return {'name': match[1], size, iconSize, 'background': match[4] === undefined ? null : parseColor(`#${match[4]}`)};
+    let background = null;
+    if (match[4] !== undefined) {
+        background = 'icon';
+    } else if (match[5] !== undefined) {
+        background = parseColor(`#${match[5]}`);
+    }
+    return {'name': match[1], size, iconSize, background};
 }
 
 
@@ -441,9 +456,12 @@ export function main(args) {
     const [svgPath, outDir, ...renderArgs] = args;
     const renders = renderArgs.map(parseRender);
     const icon = parseIcon(readFileSync(svgPath, 'utf8'));
+    if (icon.background === null && renders.some(({background}) => background === 'icon')) {
+        throw new Error('The icon has no background color - its first shape must be a rect that fills the view box');
+    }
     return renders.map(({name, size, iconSize, background}) => {
         const pngPath = join(outDir, `${name}.png`);
-        writeFileSync(pngPath, encodePNG(renderIcon(icon, size, iconSize, background), size));
+        writeFileSync(pngPath, encodePNG(renderIcon(icon, size, iconSize, background === 'icon' ? icon.background : background), size));
         return pngPath;
     });
 }
