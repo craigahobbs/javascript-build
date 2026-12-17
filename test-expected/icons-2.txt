@@ -1,0 +1,5 @@
+mkdir -p build
+if [ -f ../build-tools/tools/icons.js ]; then cp ../build-tools/tools/icons.js build/icons.js; \
+	elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
+	else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+docker run -i --rm -u `id -u`:`id -g` -v $HOME:$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$HOME node:X node build/icons.js images/logo.svg build/app/ icon-192:192:192:%23005090 icon-maskable-512:512:410:%23005090

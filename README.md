@@ -182,6 +182,34 @@ To run a single unit test, use the "TEST" make variable:
 make test TEST='My Test'
 ~~~
 
+### icons
+
+Render the package's SVG icon into PNG files - for example, a favicon's fallback, a home screen's
+icon, and an application manifest's icons. The renderer, "tools/icons.js", is javascript-build's
+own: it has no dependencies and runs anywhere Node does. The target copies it from
+`JAVASCRIPT_BUILD_DIR` if that directory has it, and downloads it otherwise. Run the target after
+changing the icon, and commit the PNG files.
+
+The target exists only when `ICONS_RENDERS` is set - see
+[Pre-Include Make Variables](#pre-include-make-variables). For example:
+
+~~~ make
+ICONS_RENDERS := favicon-32:32:32:transparent apple-touch-icon:180:180:005090 \
+	icon-192:192:192:005090 icon-512:512:512:005090 icon-maskable-512:512:410:005090
+
+include Makefile.base
+~~~
+
+Each render is "name:size:iconSize:background" - the PNG file's name (without ".png"), its width and
+height in pixels, the icon's width and height in pixels (centered - smaller for a maskable icon, in
+Android's safe zone), and the background, "transparent" or a hex color ("005090"). A home screen's or
+a manifest's icon is a full square over the background color - the system rounds its corners.
+
+The renderer draws a subset of SVG: the elements "rect", "circle", "ellipse", "polygon", "polyline",
+and "path" (the commands M, L, H, V, A, and Z), each with "fill", "stroke" (a hex color or "none"),
+and "stroke-width". Strokes have round joins, and an open stroked path must have round caps
+(`stroke-linecap="round"`). Anything else is an error, rather than an icon drawn wrong.
+
 ### lint
 
 Run [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme) on the JavaScript
@@ -315,6 +343,18 @@ include Makefile.base
 
 - `NODE_IMAGE` - The Node image for the `USE_DOCKER` and `USE_PODMAN` options. Default is
   "node:current-slim".
+
+- `ICONS_RENDERS` - The [icons](#icons) target's PNG renders, "name:size:iconSize:background". If
+  empty (the default), there is no icons target.
+
+- `ICONS_SVG` - The [icons](#icons) target's SVG icon. Default is "static/icon.svg".
+
+- `ICONS_DIR` - The directory of the [icons](#icons) target's PNG files. Default is the SVG icon's
+  directory.
+
+- `JAVASCRIPT_BUILD_DIR` - The javascript-build directory, from which the [icons](#icons) target
+  copies the icon renderer (if it's there - otherwise, it downloads it). Default is
+  "../javascript-build", as in the basic "Makefile".
 
 
 ### Other Make Variables

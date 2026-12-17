@@ -51,6 +51,7 @@ Run from the consumer repo root. `make` installs c8, simple-esm-lint, jsdoc (and
 | `make commit` | `test` + `lint` + `doc` + `cover` — the quality gate |
 | `make clean` | `build/`, `node_modules/`, `package-lock.json` (consumer stubs also remove the downloads) |
 | `make superclean` | `clean` plus pulled container images |
+| `make icons` | Render the SVG icon into its PNG files (`ICONS_RENDERS`, set before the include; the target exists only when it's set) with javascript-build's dependency-free renderer - after changing the icon; commit the PNGs |
 
 One test (also works with `make cover`):
 

@@ -1,0 +1,5 @@
+mkdir -p build
+if [ -f ../javascript-build/tools/icons.js ]; then cp ../javascript-build/tools/icons.js build/icons.js; \
+	elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
+	else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+node build/icons.js static/icon.svg static/ favicon-32:32:32:transparent apple-touch-icon:180:180:005090

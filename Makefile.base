@@ -60,6 +60,15 @@ JSDOC_ARGS ?= -c jsdoc.json -r README.md lib/
 # gh-pages source paths
 GHPAGES_SRC ?= build/doc/
 
+# Icons - the SVG icon, the directory of its PNG renders, and the renders (name:size:iconSize:background - empty to
+# disable the icons target)
+ICONS_SVG ?= static/icon.svg
+ICONS_DIR ?= $(dir $(ICONS_SVG))
+ICONS_RENDERS ?=
+
+# The javascript-build directory, from which the icons target copies the icon renderer (else it downloads it)
+JAVASCRIPT_BUILD_DIR ?= ../javascript-build
+
 
 build/npm.build:
 ifneq '$(USE_DOCKER)' ''
@@ -75,7 +84,7 @@ endif
 .PHONY: _help help
 help: _help
 _help:
-	@echo 'usage: make [changelog|clean|commit|cover|doc|gh-pages|lint|publish|superclean|test]'
+	@echo 'usage: make [changelog|clean|commit|cover|doc|gh-pages|icons|lint|publish|superclean|test]'
 
 
 .PHONY: _clean clean
@@ -131,6 +140,18 @@ _gh-pages: commit
 	cd ../$(notdir $(CURDIR)).gh-pages && git pull
 	rsync -rv --delete --exclude=.git/ $(GHPAGES_SRC) ../$(notdir $(CURDIR)).gh-pages
 	touch ../$(notdir $(CURDIR)).gh-pages/.nojekyll
+endif
+
+
+.PHONY: _icons icons
+ifneq '$(ICONS_RENDERS)' ''
+icons: _icons
+_icons:
+	mkdir -p build
+	if [ -f $(JAVASCRIPT_BUILD_DIR)/tools/icons.js ]; then cp $(JAVASCRIPT_BUILD_DIR)/tools/icons.js build/icons.js; \
+	elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
+	else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+	$(NODE_SHELL) node build/icons.js $(ICONS_SVG) $(ICONS_DIR) $(ICONS_RENDERS)
 endif
 
 

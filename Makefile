@@ -4,7 +4,7 @@
 
 .PHONY: help
 help:
-	@echo 'usage: make [changelog|clean|commit|superclean|test|test-creator]'
+	@echo 'usage: make [changelog|clean|commit|superclean|test|test-creator|test-tools]'
 
 
 .PHONY: commit
@@ -77,6 +77,8 @@ $(eval $(call TEST_RULE, doc-2, doc))
 $(eval $(call TEST_RULE, gh-pages, gh-pages))
 $(eval $(call TEST_RULE, gh-pages-2, gh-pages))
 $(eval $(call TEST_RULE, help))
+$(eval $(call TEST_RULE, icons, icons))
+$(eval $(call TEST_RULE, icons-2, icons USE_DOCKER=1))
 $(eval $(call TEST_RULE, lint, lint))
 $(eval $(call TEST_RULE, lint-2, lint))
 $(eval $(call TEST_RULE, lint-no-install, lint))
@@ -96,6 +98,17 @@ test-creator: build/venv-creator.build
 	build/venv-creator/$(VENV_BIN)/bare -s -m creator/test/runTests.bare
 
 test: test-creator
+
+
+# Test the tools (tools/ - the icon renderer, icons.js) - 100% coverage (Node's) and simple-esm-lint; TEST='name' runs one test
+.PHONY: test-tools
+test-tools:
+	node --test --test-reporter spec --experimental-test-coverage --test-coverage-include='tools/*.js' \
+		--test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100$(if $(TEST), --test-name-pattern '$(TEST)') \
+		'tools/tests/*.js'
+	npx --yes simple-esm-lint@'~1.0' tools/
+
+test: test-tools
 
 
 build/venv-creator.build:

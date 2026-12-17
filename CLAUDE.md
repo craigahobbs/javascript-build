@@ -10,6 +10,7 @@ javascript-build is a GNU Make build system. The makefiles and shared configs *a
 | --- | --- |
 | `Makefile.base` | Build system consumers `include`. Targets: `help`, `test`, `lint`, `doc`, `cover`, `commit`, `publish`, `changelog`, `gh-pages`, `clean`, `superclean` |
 | `jsdoc.json` | Shared JSDoc config (no snapshot tests; consumers re-download it) |
+| `tools/icons.js` | The icon renderer - an SVG icon (a subset of SVG) into PNG files, with no dependencies. `Makefile.base`'s `icons` target copies it from `JAVASCRIPT_BUILD_DIR` or downloads it from GitHub Pages into the consumer's `build/` |
 | `SKILL.md` | Agent playbook for **downstream** packages |
 | `creator/` | The javascript-build Creator - a BareScript MarkdownUp application that creates a new javascript-build project archive from a form. Served from GitHub Pages at `creator/` |
 | `README.md` | Human reference for targets and variables |
@@ -25,6 +26,7 @@ Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stub
 | `make test` | Run every snapshot fixture and the Creator tests |
 | `make test-<name>` | One fixture (`tests/<name>/`, e.g. `make test-commit`) |
 | `make test-creator` | The Creator's unit tests (100% coverage) and static analysis; `TEST='name'` runs one test. Part of `make test` |
+| `make test-tools` | The tools' unit tests (`tools/tests/` - `tools/icons.js`'s) with Node's built-in coverage at 100%, and simple-esm-lint (via `npx`); `TEST='name'` runs one test. Part of `make test`. No npm install - the tools have no development dependencies |
 | `make commit` | `test` only |
 | `make clean` | `build/` and `test-actual/` |
 | `make changelog` | Rewrite `CHANGELOG.md` via a local simple-git-changelog venv |
@@ -76,6 +78,7 @@ Fixtures set `NODE_IMAGE := node:X`, and fixtures that run npm install also set 
 - Each public target is `x: _x` with the recipe on `_x`, so consumers can extend `x`. Keep that for new targets, and add them to the `_help` usage string (snapshotted in `help.txt`).
 - `GHPAGES_SRC` is read at include time (`ifneq`); empty disables the `gh-pages` target. `NODE_SHELL` / `PYTHON_SHELL` are `:=`, so `NODE_IMAGE` / `PYTHON_IMAGE` reach `docker run` only if set before the `include`. Fixtures always set variables before `include`, so snapshots won't catch expansion-timing changes.
 - `USE_JSDOM` appends jsdom to the npm install line.
+- `ICONS_RENDERS` is read at include time (`ifneq`); empty (the default) disables the `icons` target. The target copies `tools/icons.js` fresh each run (from `JAVASCRIPT_BUILD_DIR`, or GitHub Pages) and needs no npm install. The `icons` and `icons-2` fixtures cover the defaults and the overrides with `USE_DOCKER`.
 - Pinned versions (`C8_VERSION`, `SIMPLE_ESM_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
 - `RELEASE_AGE` (default 7) is the minimum age, in days, of an installed version: `NPM_RELEASE_AGE` adds npm's `--min-release-age` to the install - exempting simple-esm-lint and `RELEASE_AGE_EXCLUDE` - and `PIP_RELEASE_AGE` is the changelog venv's pip environment. So bump a pin only to a release series that is seven days old (`npm view <package> time`); the install fails otherwise. The `commit-release-age` and `commit-release-age-none` fixtures cover a set and an empty age.
 - `NODE_TEST_ARGS` embeds a `node -e` that selects `test/` vs `test/**/*.js` by Node version. Changing that string updates snapshots.
