@@ -82,6 +82,7 @@ Fixtures set `NODE_IMAGE := node:X`, and fixtures that run npm install also set 
 - Pinned versions (`C8_VERSION`, `SIMPLE_ESM_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
 - `NODE_TEST_ARGS` embeds a `node -e` that selects `test/` vs `test/**/*.js` by Node version. Changing that string updates snapshots.
 - Recipe bodies: `$(NODE_SHELL)` is empty on the host and a container prefix otherwise. Keep commands written as `$(NODE_SHELL) node …` / `$(NODE_SHELL) npx …`.
+- Indent a recipe's continuation lines (after a trailing `\`) with spaces, not a tab: GNU Make 4.x drops that tab when it prints the recipe and 3.81 keeps it, so a tab-indented continuation's snapshot matches only one of them.
 
 GNU Make (`makefile-gmake`). Keep the MIT license header.
 

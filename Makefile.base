@@ -144,8 +144,8 @@ icons: _icons
 _icons:
 	mkdir -p build
 	if [ -f $(JAVASCRIPT_BUILD_DIR)/tools/icons.js ]; then cp $(JAVASCRIPT_BUILD_DIR)/tools/icons.js build/icons.js; \
-	elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
-	else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+  elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
+  else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
 	$(NODE_SHELL) node build/icons.js $(ICONS_SVG) $(ICONS_DIR) $(ICONS_RENDERS)
 endif
 
