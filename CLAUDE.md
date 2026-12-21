@@ -80,7 +80,6 @@ Fixtures set `NODE_IMAGE := node:X`, and fixtures that run npm install also set 
 - `USE_JSDOM` appends jsdom to the npm install line.
 - `ICONS_RENDERS` (default `ICONS_RENDERS_DEFAULT` if `USE_ICONS` is set) is read at include time (`ifneq`); empty disables the `icons` target. A render's background `icon` is the icon's background color (the fill of its first shape, a rect that fills the view box). The target copies `tools/icons.js` fresh each run (from `JAVASCRIPT_BUILD_DIR`, or GitHub Pages) and needs no npm install. The `icons` fixture covers `USE_ICONS`, and `icons-2` the overrides (`ICONS_RENDERS` extending the defaults) with `USE_DOCKER`.
 - Pinned versions (`C8_VERSION`, `SIMPLE_ESM_LINT_VERSION`, …) sit near the top of `Makefile.base`. Test fixtures override them, so bumps do not change snapshots.
-- `RELEASE_AGE` (default 7) is the minimum age, in days, of an installed version: `NPM_RELEASE_AGE` adds npm's `--min-release-age` to the install - exempting simple-esm-lint and `RELEASE_AGE_EXCLUDE` - and `PIP_RELEASE_AGE` is the changelog venv's pip environment. So bump a pin only to a release series that is seven days old (`npm view <package> time`); the install fails otherwise. The `commit-release-age` and `commit-release-age-none` fixtures cover a set and an empty age.
 - `NODE_TEST_ARGS` embeds a `node -e` that selects `test/` vs `test/**/*.js` by Node version. Changing that string updates snapshots.
 - Recipe bodies: `$(NODE_SHELL)` is empty on the host and a container prefix otherwise. Keep commands written as `$(NODE_SHELL) node …` / `$(NODE_SHELL) npx …`.
 
@@ -103,3 +102,4 @@ Do not copy the README variable catalog into `SKILL.md` or this file.
 - Add a JavaScript package, jest, or a second test runner for the makefiles (the Creator's BareScript tests are its own).
 - Rewrite consumer WGET stubs in the README unless the download contract changes.
 - Hand-edit `CHANGELOG.md`; use `make changelog` when asked.
+- Add anything that changes what a version specifier installs, such as a minimum release age - the specifiers (the `*_VERSION` pins, and the consumer's own) alone decide, so a release series takes each new patch release as it comes out.
