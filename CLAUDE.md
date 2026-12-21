@@ -26,7 +26,7 @@ Consumer stubs wget `Makefile.base` / `jsdoc.json` from GitHub Pages (older stub
 | `make test` | Run every snapshot fixture and the Creator tests |
 | `make test-<name>` | One fixture (`tests/<name>/`, e.g. `make test-commit`) |
 | `make test-creator` | The Creator's unit tests (100% coverage) and static analysis; `TEST='name'` runs one test. Part of `make test` |
-| `make test-tools` | The tools' unit tests (`tools/tests/` - `tools/icons.js`'s) with Node's built-in coverage at 100%, and simple-esm-lint (via `npx`); `TEST='name'` runs one test. Part of `make test`. No npm install - the tools have no development dependencies |
+| `make test-tools` | The tools' unit tests (`tools/tests/` - `tools/icons.js`'s) with Node's built-in coverage at 100%, and simple-esm-lint (via `npx`); `TEST='name'` runs one test. Part of `make test`. No npm install - the tools have no development dependencies. With `USE_DOCKER` or `USE_PODMAN` in the environment, Node runs in `node:current-slim` |
 | `make commit` | `test` only |
 | `make clean` | `build/` and `test-actual/` |
 | `make changelog` | Rewrite `CHANGELOG.md` via a local simple-git-changelog venv |

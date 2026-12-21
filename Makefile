@@ -98,13 +98,22 @@ test-creator: build/venv-creator.build
 test: test-creator
 
 
+# The tools' Node - the container's with USE_DOCKER or USE_PODMAN, as Makefile.base's NODE_SHELL
+NODE_IMAGE := node:current-slim
+ifneq '$(USE_DOCKER)' ''
+NODE_SHELL := docker run -i --rm -u `id -u`:`id -g` -v $$HOME:$$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$$HOME $(NODE_IMAGE)
+else ifneq '$(USE_PODMAN)' ''
+NODE_SHELL := podman run -i --rm -v $$HOME:$$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$$HOME $(NODE_IMAGE)
+endif
+
+
 # Test the tools (tools/ - the icon renderer, icons.js) - 100% coverage (Node's) and simple-esm-lint; TEST='name' runs one test
 .PHONY: test-tools
 test-tools:
-	node --test --test-reporter spec --experimental-test-coverage --test-coverage-include='tools/*.js' \
+	$(NODE_SHELL) node --test --test-reporter spec --experimental-test-coverage --test-coverage-include='tools/*.js' \
 		--test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100$(if $(TEST), --test-name-pattern '$(TEST)') \
 		'tools/tests/*.js'
-	npx --yes simple-esm-lint@'~1.0' tools/
+	$(NODE_SHELL) npx --yes simple-esm-lint@'~1.0' tools/
 
 test: test-tools
 
