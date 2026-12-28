@@ -37,7 +37,7 @@ test-$(strip $(1)):
 	@echo 'Testing "$(strip $(1))"...'
 	mkdir -p test-actual/
 	($(MAKE) -C tests/$(strip $(1))/ -n --no-print-directory$(if $(strip $(2)), $(strip $(2)))) \
-		| sed -E "s/^(make\[)[0-9]+(\].*: Nothing to be done for )[\`']/\1X\2'/" \
+		| sed -E -e "s/^(make\[)[0-9]+(\].*: Nothing to be done for )[\`']/\1X\2'/" -e 's/^[[:space:]]+//' \
 		> test-actual/$(strip $(1)).txt
 	diff test-actual/$(strip $(1)).txt test-expected/$(strip $(1)).txt
 	rm test-actual/$(strip $(1)).txt
@@ -70,6 +70,7 @@ $(eval $(call TEST_RULE, commit-use-podman, commit USE_PODMAN=1))
 $(eval $(call TEST_RULE, commit-use-podman-2, commit USE_PODMAN=1))
 $(eval $(call TEST_RULE, cover, cover))
 $(eval $(call TEST_RULE, cover-2, cover))
+$(eval $(call TEST_RULE, cover-args, cover TEST='My Test'))
 $(eval $(call TEST_RULE, doc, doc))
 $(eval $(call TEST_RULE, doc-2, doc))
 $(eval $(call TEST_RULE, gh-pages, gh-pages))
@@ -98,6 +99,17 @@ test-creator: build/venv-creator.build
 test: test-creator
 
 
+# The README's minimum Node version is Makefile.base's
+.PHONY: test-node-version
+test-node-version:
+	@NODE_VERSION_MIN=$$(sed -n 's/^NODE_VERSION_MIN := //p' Makefile.base); \
+		if ! grep -q "requires Node.js $$NODE_VERSION_MIN or later" README.md; then \
+			echo "error: README.md has the wrong minimum Node.js version - change it to \"requires Node.js $$NODE_VERSION_MIN or later\"," \
+				"to match NODE_VERSION_MIN in Makefile.base"; exit 1; fi
+
+test: test-node-version
+
+
 # The tools' Node - the container's with USE_DOCKER or USE_PODMAN, as Makefile.base's NODE_SHELL
 NODE_IMAGE := node:current-slim
 ifneq '$(USE_DOCKER)' ''
@@ -107,7 +119,7 @@ NODE_SHELL := podman run -i --rm -v $$HOME:$$HOME -v `pwd`:`pwd` -w `pwd` -e HOM
 endif
 
 
-# Test the tools (tools/ - the icon renderer, icons.js) - 100% coverage (Node's) and simple-esm-lint; TEST='name' runs one test
+# Test the tools (tools/) - 100% coverage (Node's) and simple-esm-lint; TEST='name' runs one test
 .PHONY: test-tools
 test-tools:
 	$(NODE_SHELL) node --test --test-reporter spec --experimental-test-coverage --test-coverage-include='tools/*.js' \

@@ -19,12 +19,12 @@ A package's `CLAUDE.md` says where to load this file from - `.claude/skills/java
 
 A javascript-build package follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/) by default: 100% unit test coverage, minimal total dependencies, pedantic static analysis, and no unused code. The build enforces what it can; the rest is yours. When the Responsible Maintenance skill ([SKILL.md](https://craigahobbs.github.io/responsible-maintenance/SKILL.md)) is available, follow it too - this section is how its rules are carried out here.
 
-- **100% coverage** - `make cover` holds statements, branches, functions, and lines of `lib/` and `test/` at 100%. Every change ships with the tests that cover it, and those tests assert on results.
+- **100% coverage** - `make cover` holds lines, branches, and functions of `lib/` and `test/` at 100%. Every change ships with the tests that cover it, and those tests assert on results.
 - **Total dependencies** - a dependency is everything it installs, not the one name in `package.json`; a sub-dependency carries most of the same risks as a direct one. Keep `dependencies` empty or close to it, and `devDependencies` to what the build installs. Before proposing a dependency, run `npm install --dry-run <package>` and give the user the number of packages it would add. Never add one silently.
 - **Portable builds** - the build runs on Linux, macOS, and Windows (MSYS2), the platforms [setup](https://craigahobbs.github.io/setup/) prepares. A Makefile recipe may use Make, a POSIX shell and its core utilities, git, Node, and what `make` installs - never a web browser (headless Chrome, for example), an image or document converter, a Homebrew or apt package, or a command or option that only one operating system has (`open`, `pbcopy`, BSD `sed -i ''`). A program the build doesn't install is a dependency that nothing pins or installs, and build machines often lack it. Do that work in a Node script in the package, tested like the rest - javascript-build's own `make icons` renders PNG files with `tools/icons.js`, not a browser. If a step can't be made portable, tell the user.
 - **Latest versions** - the latest version is the supported one. `make` installs the build's own tools at pinned, current release series - don't override a `*_VERSION` variable to hold one back. For the package's own dependencies, `npm outdated` lists what is behind: move the range in `package.json` to the latest stable release series in the style the package already uses (usually `~X.Y`), then `make clean` and `make commit`. Don't raise a range to a specific patch version unless the package needs that patch. The version specifiers alone decide what is installed - the build adds nothing that changes it, such as a minimum release age: a release series takes each new patch release as it comes out, and a new release series comes only by moving the specifier. Stable means a final release that has had time to settle: how long a new release series takes differs from one dependency to the next, so judge each by its own record - how its recent release series fared, and whether their first releases needed quick fixes - not by a fixed number of days. If a new release series is too new to take, keep the previous one for now and tell the user which dependency waits, and why.
 - **Pedantic static analysis** - `make lint` must report nothing. Fix the code; disable a rule only for a genuine false positive, on the one line, with the reason.
-- **No unused code** - delete it, and its tests. 100% coverage does not prove there is none: c8 cannot see a dead `||` operand or an export nothing imports.
+- **No unused code** - delete it, and its tests. 100% coverage does not prove there is none: it cannot see a dead `||` operand or an export nothing imports.
 - **Badge** - a package that meets all of this may carry the badge at the top of its README, with its other badges. Offer it; don't add it to a package that falls short.
 
   ```markdown
@@ -41,13 +41,13 @@ Layout: sources in `lib/`, tests in `test/`, metadata in `package.json`.
 
 ## Commands
 
-Run from the consumer repo root. `make` installs c8, simple-esm-lint, jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev` and records `build/npm.build`. Extra packages belong in `package.json`, not a one-off `npm install`.
+Run from the consumer repo root. `make` installs simple-esm-lint, jsdoc (and jsdom if `USE_JSDOM` is set) via `npm install --save-dev`, gets javascript-build's own tools (the coverage reporter, and the icon renderer if `USE_ICONS` or `ICONS_RENDERS` is set), and records `build/npm.build` - everything the build downloads, it downloads then. After setting `USE_JSDOM` or `USE_ICONS`, run `make clean` so the next `make` installs it. The install fails if Node is older than javascript-build's minimum, which the error names: use a current Node, or `USE_DOCKER=1` / `USE_PODMAN=1` - don't work around the check. Extra packages belong in `package.json`, not a one-off `npm install`.
 
 | Target | Purpose |
 | --- | --- |
 | `make test` | `node --test` on `test/` |
 | `make lint` | simple-esm-lint on `lib/` and `test/` (no config file; disable a rule with `--disable RULE` in `LINT_ARGS` or a `// simple-esm-lint-disable-next-line RULE` comment) |
-| `make cover` | c8 coverage; **fails under 100%** unless the Makefile overrides `C8_ARGS` |
+| `make cover` | Node's built-in coverage; **fails under 100%** unless the Makefile overrides `COVER_ARGS`. The end of its output lists each miss - `lib/file.js:12: function not covered: <source>` |
 | `make commit` | `test` + `lint` + `doc` + `cover` — the quality gate |
 | `make clean` | `build/`, `node_modules/`, `package-lock.json` (consumer stubs also remove the downloads) |
 | `make superclean` | `clean` plus pulled container images |
@@ -83,11 +83,13 @@ After this skill, read the consumer `Makefile` and `CLAUDE.md`. Common knobs (fu
 
 - `USE_JSDOM` — add jsdom as a development dependency
 - `LINT_ARGS` — simple-esm-lint arguments (default `lib/ test/`; often appended after include; `ESLINT_ARGS` is the deprecated name)
-- `C8_ARGS` — c8 flags (default includes `--100`)
+- `COVER_ARGS` — coverage flags: `--test-coverage-include` globs (default `lib/**` and `test/**`), `--test-coverage-exclude` globs, and the 100% thresholds
 - `GHPAGES_SRC` — must be set **before** `include Makefile.base`
 - `NODE_IMAGE` — container image for `USE_DOCKER` / `USE_PODMAN`
 
-Do not lower the coverage gate, skip `cover`, or leave untested branches. `/* c8 ignore */` only for version/platform-dependent code the consumer already uses that way.
+Do not lower the coverage gate, skip `cover`, or leave untested branches. `/* node:coverage ignore next N */` only for version/platform-dependent code the consumer already uses that way. It goes on its own line before the code, and N must reach the last line of the branch or function (its closing brace) - Node still counts one that is partly ignored.
+
+Never import a module with a query or fragment (`file.js?1`) - `make cover` fails if a covered module is. When a test needs a fresh module, reset the module's state, or give the test its own test file (each runs in its own process).
 
 ## After a meaningful change: optimize, then simplify
 
@@ -141,7 +143,7 @@ The aim is less code, more consistency, and clearer expression - nothing else. B
 4. **Not candidates:** anything that undoes a deliberate optimization (read the optimization commits first - `git show <commit>`, or the optimization loop's notes if its result isn't committed - and treat that code as off limits unless a timing says otherwise); a new abstraction or file that adds more than it removes; "saves two lines but reads worse"; a rename, reformat, or comment reword for its own sake; any change to a public export, signature, error message, or behavior.
 5. **Apply in small batches and gate each one** - `make commit`, and the output digest against the baseline's. A simplification that changes the output is a behavior change in disguise.
 6. **Time anything on a hot path, alone, A/B.** A simplification that costs time is an optimization question - leave that code as it was.
-7. **Coverage is 100%, so a removed branch takes its test with it,** and unreachable code is deleted, not excluded. c8 cannot flag a dead `||` or `??` operand, so read for those.
+7. **Coverage is 100%, so a removed branch takes its test with it,** and unreachable code is deleted, not excluded. Coverage cannot flag a dead `||` or `??` operand, so read for those.
 8. **Repeat** until a round's yield is small. Then run `make commit` and a final A/B against the baseline: same digest, timing inside the noise.
 
 If you split the review among parallel reviewers: give each its own scratch copy (shared scratch directories get clobbered), partition by file, name the optimizations that are off limits, and have each return candidates as line range, replacement, why it is equivalent, and lines saved. Apply one reviewer's batch at a time and read every diff against the *current* file - a patch made against the pre-batch file silently reverts the batch before it.

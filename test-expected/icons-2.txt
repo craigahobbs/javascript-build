@@ -1,5 +1,8 @@
-mkdir -p build
-if [ -f ../build-tools/tools/icons.js ]; then cp ../build-tools/tools/icons.js build/icons.js; \
-  elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
-  else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+if [ "$(docker images -q node:X)" = "" ]; then docker pull -q node:X; fi
+docker run -i --rm -u `id -u`:`id -g` -v $HOME:$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$HOME node:X node -e 'const parts = (version) => version.split(".").map(Number); const [node, min] = [parts(process.versions.node), parts("26.7")]; const ix = min.findIndex((part, ixPart) => part !== node[ixPart]); if (ix !== -1 && node[ix] < min[ix]) { console.error("javascript-build requires Node.js 26.7 or later - this is " + process.version); process.exit(1); }'
+docker run -i --rm -u `id -u`:`id -g` -v $HOME:$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$HOME node:X npm install --no-audit --no-fund --save-dev simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
+mkdir -p build/
+if [ -f ../build-tools/tools/coverage.js ]; then cp ../build-tools/tools/coverage.js build/coverage.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; else curl -f -s -o build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; fi
+if [ -f ../build-tools/tools/icons.js ]; then cp ../build-tools/tools/icons.js build/icons.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+touch build/npm.build
 docker run -i --rm -u `id -u`:`id -g` -v $HOME:$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$HOME node:X node build/icons.js images/logo.svg build/app/ favicon-32:32:32:transparent apple-touch-icon:180:180:icon icon-192:192:192:icon icon-512:512:512:icon icon-maskable-512:512:410:icon icon-1024:1024:1024:005090

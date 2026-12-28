@@ -20,6 +20,15 @@ else ifneq '$(USE_PODMAN)' ''
 NODE_SHELL := podman run -i --rm -v $$HOME:$$HOME -v `pwd`:`pwd` -w `pwd` -e HOME=$$HOME $(NODE_IMAGE)
 endif
 
+# The minimum Node version - what the build needs, and never newer than Node's Active LTS release
+NODE_VERSION_MIN := 26.7
+NODE_VERSION_CHECK := node -e 'const parts = (version) => version.split(".").map(Number); \
+	const [node, min] = [parts(process.versions.node), parts("$(NODE_VERSION_MIN)")]; \
+	const ix = min.findIndex((part, ixPart) => part !== node[ixPart]); \
+	if (ix !== -1 && node[ix] < min[ix]) { \
+	console.error("javascript-build requires Node.js $(NODE_VERSION_MIN) or later - this is " + process.version); \
+	process.exit(1); }'
+
 # Python
 PYTHON_IMAGE ?= python:3
 ifneq '$(USE_DOCKER)' ''
@@ -29,7 +38,6 @@ PYTHON_SHELL := podman run -i --rm -v `pwd`:`pwd` -w `pwd` $(PYTHON_IMAGE)
 endif
 
 # Development dependencies
-C8_VERSION ?= ~12.0
 JSDOC_VERSION ?= ~4.0
 JSDOM_VERSION ?= ~31.3
 
@@ -37,10 +45,11 @@ JSDOM_VERSION ?= ~31.3
 SIMPLE_ESM_LINT_VERSION ?= ~1.0
 
 # node --test
-NODE_TEST_ARGS ?= --test-reporter spec "$$($(strip $(NODE_SHELL) node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")'))"
+NODE_TEST_ARGS ?= --test-reporter spec 'test/**/*.js'
 
-# C8
-C8_ARGS ?= --100 --all --allowExternal --src lib/ --src test/
+# node --test, with coverage
+COVER_ARGS ?= --test-coverage-include='lib/**' --test-coverage-include='test/**' \
+	--test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100
 
 # simple-esm-lint (ESLINT_ARGS is deprecated)
 ESLINT_ARGS ?= lib/ test/
@@ -61,8 +70,13 @@ ICONS_RENDERS_DEFAULT := favicon-32:32:32:transparent apple-touch-icon:180:180:i
 	icon-512:512:512:icon icon-maskable-512:512:410:icon
 ICONS_RENDERS ?= $(if $(USE_ICONS),$(ICONS_RENDERS_DEFAULT))
 
-# The javascript-build directory, from which the icons target copies the icon renderer (else it downloads it)
+# The javascript-build directory, from which its tools are copied (else they're downloaded)
 JAVASCRIPT_BUILD_DIR ?= ../javascript-build
+
+# The command that copies (or downloads) a javascript-build tool to the build directory - the tool's file name
+JAVASCRIPT_BUILD_TOOL = if [ -f $(JAVASCRIPT_BUILD_DIR)/tools/$(1) ]; then cp $(JAVASCRIPT_BUILD_DIR)/tools/$(1) build/$(1); \
+	elif command -v wget >/dev/null 2>&1; then wget -q -O build/$(1) https://craigahobbs.github.io/javascript-build/tools/$(1); \
+	else curl -f -s -o build/$(1) https://craigahobbs.github.io/javascript-build/tools/$(1); fi
 
 
 build/npm.build:
@@ -71,8 +85,13 @@ ifneq '$(USE_DOCKER)' ''
 else ifneq '$(USE_PODMAN)' ''
 	if [ "$$(podman images -q $(NODE_IMAGE))" = "" ]; then podman pull -q $(NODE_IMAGE); fi
 endif
-	$(NODE_SHELL) npm install --no-audit --no-fund --save-dev c8@'$(C8_VERSION)'$(if $(SIMPLE_ESM_LINT_VERSION), simple-esm-lint@'$(SIMPLE_ESM_LINT_VERSION)') jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
+	$(NODE_SHELL) $(NODE_VERSION_CHECK)
+	$(NODE_SHELL) npm install --no-audit --no-fund --save-dev$(if $(SIMPLE_ESM_LINT_VERSION), simple-esm-lint@'$(SIMPLE_ESM_LINT_VERSION)') jsdoc@'$(JSDOC_VERSION)'$(if $(USE_JSDOM), jsdom@'$(JSDOM_VERSION)')
 	mkdir -p $(dir $@)
+	$(call JAVASCRIPT_BUILD_TOOL,coverage.js)
+ifneq '$(ICONS_RENDERS)' ''
+	$(call JAVASCRIPT_BUILD_TOOL,icons.js)
+endif
 	touch $@
 
 
@@ -111,8 +130,9 @@ _test: build/npm.build
 .PHONY: _cover cover
 cover: _cover
 _cover: build/npm.build
-	$(NODE_SHELL) npx c8 -o build/coverage --temp-dir build/tmp -r html -r text$(if $(C8_ARGS), $(C8_ARGS)) \
-  node --test$(if $(TEST), --test-name-pattern '$(TEST)')$(if $(NODE_TEST_ARGS), $(NODE_TEST_ARGS))
+	$(NODE_SHELL) node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-exclude='node_modules/**' \
+		--test-reporter ./build/coverage.js --test-reporter-destination stdout --test-reporter-destination stdout \
+		$(COVER_ARGS)$(if $(TEST), --test-name-pattern '$(TEST)')$(if $(NODE_TEST_ARGS), $(NODE_TEST_ARGS))
 
 
 .PHONY: _lint lint
@@ -141,11 +161,7 @@ endif
 .PHONY: _icons icons
 ifneq '$(ICONS_RENDERS)' ''
 icons: _icons
-_icons:
-	mkdir -p build
-	if [ -f $(JAVASCRIPT_BUILD_DIR)/tools/icons.js ]; then cp $(JAVASCRIPT_BUILD_DIR)/tools/icons.js build/icons.js; \
-  elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
-  else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+_icons: build/npm.build
 	$(NODE_SHELL) node build/icons.js $(ICONS_SVG) $(ICONS_DIR) $(ICONS_RENDERS)
 endif
 

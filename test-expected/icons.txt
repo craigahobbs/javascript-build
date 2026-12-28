@@ -1,5 +1,7 @@
-mkdir -p build
-if [ -f ../javascript-build/tools/icons.js ]; then cp ../javascript-build/tools/icons.js build/icons.js; \
-  elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; \
-  else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+node -e 'const parts = (version) => version.split(".").map(Number); const [node, min] = [parts(process.versions.node), parts("26.7")]; const ix = min.findIndex((part, ixPart) => part !== node[ixPart]); if (ix !== -1 && node[ix] < min[ix]) { console.error("javascript-build requires Node.js 26.7 or later - this is " + process.version); process.exit(1); }'
+npm install --no-audit --no-fund --save-dev simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
+mkdir -p build/
+if [ -f ../javascript-build/tools/coverage.js ]; then cp ../javascript-build/tools/coverage.js build/coverage.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; else curl -f -s -o build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; fi
+if [ -f ../javascript-build/tools/icons.js ]; then cp ../javascript-build/tools/icons.js build/icons.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; else curl -f -s -o build/icons.js https://craigahobbs.github.io/javascript-build/tools/icons.js; fi
+touch build/npm.build
 node build/icons.js static/icon.svg static/ favicon-32:32:32:transparent apple-touch-icon:180:180:icon icon-192:192:192:icon icon-512:512:512:icon icon-maskable-512:512:410:icon

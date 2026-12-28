@@ -1,4 +1,6 @@
-npm install --no-audit --no-fund --save-dev c8@'~X.Y' simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
+node -e 'const parts = (version) => version.split(".").map(Number); const [node, min] = [parts(process.versions.node), parts("26.7")]; const ix = min.findIndex((part, ixPart) => part !== node[ixPart]); if (ix !== -1 && node[ix] < min[ix]) { console.error("javascript-build requires Node.js 26.7 or later - this is " + process.version); process.exit(1); }'
+npm install --no-audit --no-fund --save-dev simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
 mkdir -p build/
+if [ -f ../javascript-build/tools/coverage.js ]; then cp ../javascript-build/tools/coverage.js build/coverage.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; else curl -f -s -o build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; fi
 touch build/npm.build
-node --test --test-reporter spec "$(node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")')"
+node --test --test-reporter spec 'test/**/*.js'

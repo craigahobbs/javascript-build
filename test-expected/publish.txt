@@ -1,9 +1,12 @@
-npm install --no-audit --no-fund --save-dev c8@'~X.Y' simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
+node -e 'const parts = (version) => version.split(".").map(Number); const [node, min] = [parts(process.versions.node), parts("26.7")]; const ix = min.findIndex((part, ixPart) => part !== node[ixPart]); if (ix !== -1 && node[ix] < min[ix]) { console.error("javascript-build requires Node.js 26.7 or later - this is " + process.version); process.exit(1); }'
+npm install --no-audit --no-fund --save-dev simple-esm-lint@'~X.Y' jsdoc@'~X.Y'
 mkdir -p build/
+if [ -f ../javascript-build/tools/coverage.js ]; then cp ../javascript-build/tools/coverage.js build/coverage.js; elif command -v wget >/dev/null 2>&1; then wget -q -O build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; else curl -f -s -o build/coverage.js https://craigahobbs.github.io/javascript-build/tools/coverage.js; fi
 touch build/npm.build
-node --test --test-reporter spec "$(node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")')"
+node --test --test-reporter spec 'test/**/*.js'
 npx simple-esm-lint lib/ test/
 npx jsdoc --pedantic -d build/doc/ -c jsdoc.json -r README.md lib/
-npx c8 -o build/coverage --temp-dir build/tmp -r html -r text --100 --all --allowExternal --src lib/ --src test/ \
-  node --test --test-reporter spec "$(node -e 'console.log(process.version < "v22.0.0" ? "test/" : "test/**/*.js")')"
+node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-exclude='node_modules/**' \
+--test-reporter ./build/coverage.js --test-reporter-destination stdout --test-reporter-destination stdout \
+--test-coverage-include='lib/**' --test-coverage-include='test/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-reporter spec 'test/**/*.js'
 npm login &&  npm publish &&  npm logout

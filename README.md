@@ -7,7 +7,8 @@ package development.
 
 - Uses the system Node or the official Node container image
 - Run unit tests with [node --test](https://nodejs.org/api/test.html)
-- Code coverage using [c8](https://www.npmjs.com/package/c8)
+- Code coverage using Node's
+  [built-in coverage](https://nodejs.org/api/test.html#collecting-code-coverage)
   - 100% code coverage enforced (configurable)
 - Static code analysis using [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
 - Package documentation using [jsdoc](https://www.npmjs.com/package/jsdoc)
@@ -19,6 +20,11 @@ javascript-build packages are
 `make commit` fails below 100% coverage and on any lint warning, the test runner is Node's own, and
 the build's few development dependencies are kept at their latest versions. See
 [Responsible Maintenance](#responsible-maintenance).
+
+javascript-build requires Node.js 26.7 or later, and the build says so if Node is older - install a
+current Node, or use a Node container image ([USE_DOCKER or USE_PODMAN](#make-options)). The minimum
+is raised only when the build needs a newer Node, and never beyond Node's Active LTS release, so a
+reasonably current Node is enough.
 
 
 ## Contents
@@ -113,10 +119,10 @@ aspirations - 100% unit test coverage, minimize total dependencies, pedantic sta
 delete unused code. A javascript-build package starts at the limit of each one the build can
 enforce:
 
-- **100% unit test coverage** - [make cover](#cover) fails below 100% statement, branch, function,
-  and line coverage of "lib" and "test".
-- **Minimize total dependencies** - tests run with Node's built-in test runner. The build installs
-  only c8, simple-esm-lint (which has zero dependencies of its own), and jsdoc as development
+- **100% unit test coverage** - [make cover](#cover) fails below 100% line, branch, and function
+  coverage of "lib" and "test".
+- **Minimize total dependencies** - tests run with Node's built-in test runner and coverage. The build
+  installs only simple-esm-lint (which has zero dependencies of its own) and jsdoc as development
   dependencies, each pinned to its latest release series. Nothing is added to your package's runtime
   dependencies.
 - **Pedantic static analysis** - [make lint](#lint) runs simple-esm-lint on all source, tests
@@ -184,9 +190,8 @@ make test TEST='My Test'
 
 Render the package's SVG icon into PNG files - for example, a favicon's fallback, a home screen's
 icon, and an application manifest's icons. The renderer, "tools/icons.js", is javascript-build's
-own: it has no dependencies and runs anywhere Node does. The target copies it from
-`JAVASCRIPT_BUILD_DIR` if that directory has it, and downloads it otherwise. Run the target after
-changing the icon, and commit the PNG files.
+own: it has no dependencies and runs anywhere Node does. Run the target after changing the icon, and
+commit the PNG files.
 
 To use it, set `USE_ICONS` before the base makefile's include:
 
@@ -195,6 +200,10 @@ USE_ICONS := 1
 
 include Makefile.base
 ~~~
+
+The renderer is installed with the development dependencies - copied from `JAVASCRIPT_BUILD_DIR` if
+that directory has it, and downloaded otherwise. If you set `USE_ICONS` after they're installed, run
+`make clean` first.
 
 The icon is "static/icon.svg" (`ICONS_SVG`), and its PNG files are written beside it (`ICONS_DIR`):
 
@@ -239,8 +248,35 @@ located at "build/doc/index.html".
 
 ### cover
 
-Run unit tests with coverage. By default, "make cover" fails if coverage is less than 100%. The HTML
-coverage report index is located at "build/coverage/index.html".
+Run unit tests with Node's built-in coverage. By default, "make cover" fails if coverage is less than
+100%. It lists the lines, branches, and functions that aren't covered, and the HTML coverage report is
+located at "build/coverage/index.html".
+
+The list and the HTML report are from javascript-build's own coverage reporter, "tools/coverage.js",
+which has no dependencies. It's also an error if a covered module is imported with a query or fragment
+("file.js?1"), which splits its coverage.
+
+To cover other directories, or to exclude files, add Node's
+[coverage options](https://nodejs.org/api/cli.html#--test-coverage-includepattern) to `COVER_ARGS`
+following the base makefile include:
+
+~~~ make
+COVER_ARGS := $(COVER_ARGS) --test-coverage-include='tools/**' --test-coverage-exclude='lib/generated.js'
+~~~
+
+To ignore code that can't be covered, use Node's coverage comments. A comment must ignore every line of
+a branch or function, including the line it starts on - otherwise, it isn't covered:
+
+~~~ javascript
+/* node:coverage ignore next 3 */
+if (isOldPlatform) {
+    usePolyfill();
+}
+
+/* node:coverage disable */
+...
+/* node:coverage enable */
+~~~
 
 The "TEST" make variable is supported as described in the [test](#test) target above.
 
@@ -308,12 +344,14 @@ LINT_ARGS := lib/ test/ scripts/
 
 The following variables are supported:
 
-- `NODE_TEST_ARGS` - The `node --test` command line arguments. Default is "--test-reporter spec"
-  followed by "test/" (Node.js earlier than 22) or the "test/\*\*/\*.js" glob (Node.js 22 and later).
+- `NODE_TEST_ARGS` - The `node --test` command line arguments. Default is "--test-reporter spec
+  'test/\*\*/\*.js'".
+  It must have exactly one `--test-reporter`, and no `--test-reporter-destination`, because the
+  [cover](#cover) target adds its own.
 
-- `C8_VERSION` - The [c8](https://www.npmjs.com/package/c8) package version.
-
-- `C8_ARGS` - The c8 tool's command line arguments. Default is "--100 --all --allowExternal --src lib/ --src test/".
+- `COVER_ARGS` - The [cover](#cover) target's additional `node --test` command line arguments. Default is
+  "--test-coverage-include='lib/\*\*' --test-coverage-include='test/\*\*' --test-coverage-lines=100
+  --test-coverage-branches=100 --test-coverage-functions=100".
 
 - `SIMPLE_ESM_LINT_VERSION` - The [simple-esm-lint](https://github.com/craigahobbs/simple-esm-lint#readme)
   package version. If empty, simple-esm-lint is not installed.
@@ -350,19 +388,20 @@ include Makefile.base
   "node:current-slim".
 
 - `USE_ICONS` - If set, the [icons](#icons) target renders the default PNG files
-  (`ICONS_RENDERS_DEFAULT`).
+  (`ICONS_RENDERS_DEFAULT`), and its renderer is installed with the development dependencies.
 
 - `ICONS_RENDERS` - The [icons](#icons) target's PNG renders, "name:size:iconSize:background".
-  Default is `ICONS_RENDERS_DEFAULT` if `USE_ICONS` is set. If empty, there is no icons target.
+  Default is `ICONS_RENDERS_DEFAULT` if `USE_ICONS` is set. If empty, there is no icons target, and
+  its renderer isn't installed.
 
 - `ICONS_SVG` - The [icons](#icons) target's SVG icon. Default is "static/icon.svg".
 
 - `ICONS_DIR` - The directory of the [icons](#icons) target's PNG files. Default is the SVG icon's
   directory.
 
-- `JAVASCRIPT_BUILD_DIR` - The javascript-build directory, from which the [icons](#icons) target
-  copies the icon renderer (if it's there - otherwise, it downloads it). Default is
-  "../javascript-build", as in the basic "Makefile".
+- `JAVASCRIPT_BUILD_DIR` - The javascript-build directory, from which the [cover](#cover) target's
+  reporter and the [icons](#icons) target's renderer are copied (if they're there - otherwise, they're
+  downloaded). Default is "../javascript-build", as in the basic "Makefile".
 
 
 ### Other Make Variables
